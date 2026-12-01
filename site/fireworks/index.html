@@ -251,6 +251,7 @@
   <div class="chip" id="rep">★★★☆☆</div>
 </div>
 <div id="btns">
+  <button class="ib" id="bLoc" title="Schimbă orașul (doar decorul)">🌍</button>
   <button class="ib plan-only" id="bView" title="Vezi ca publicul">👀</button>
   <button class="ib" id="bSound" title="Sunet (M)">🔊</button>
   <button class="ib" id="bHelp" title="Ajutor">❔</button>
@@ -423,7 +424,7 @@ function genClient(L) {
     const ev = evaluate(X, sol.plan);
     if (ev.total < 0.97) continue;
     const fee = r50(sol.cost * 1.6 + 250 + 60 * L);
-    return { name: c.n, who: c.who, av: c.av, say: c.say, X, fee, cost: sol.cost, avans: 0, L };
+    return { name: c.n, who: c.who, av: c.av, say: c.say, X, fee, cost: sol.cost, avans: 0, L, loc: LOCS[(L - 1) % LOCS.length].id };
   }
   return genClient(Math.max(1, L - 1));
 }
@@ -678,22 +679,174 @@ const shore = new THREE.Mesh(new THREE.BoxGeometry(2400, QY + 1, 3), new THREE.M
   }
   scene.add(inst);
 }
-{ // orașul de pe celălalt mal, cu ferestre aprinse
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d');
-  x.fillStyle = '#05060a'; x.fillRect(0, 0, 64, 128);
-  for (let r = 0; r < 32; r++) for (let c = 0; c < 8; c++) if (Math.random() < 0.3) { x.fillStyle = pick(['#ffcf7a', '#ffe2a8', '#bcd4ff', '#ffb35a']); x.globalAlpha = rr(0.4, 1); x.fillRect(c * 8 + 2, r * 4 + 1, 4, 2); }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
-  const bm = new THREE.MeshBasicMaterial({ map: tex, color: 0x9a9a9a });
-  const bg = new THREE.BoxGeometry(1, 1, 1); bg.translate(0, 0.5, 0);
-  const N = 120, inst = new THREE.InstancedMesh(bg, bm, N), m = new THREE.Matrix4();
-  for (let i = 0; i < N; i++) {
-    const h = Math.random() < 0.15 ? rr(50, 95) : rr(12, 40);
-    m.compose(new THREE.Vector3(rr(-1100, 1100), 0, rr(-750, -480)), new THREE.Quaternion(), new THREE.Vector3(rr(18, 40), h, rr(18, 30))); inst.setMatrixAt(i, m);
-  }
-  scene.add(inst);
-  // dealuri
+{ // dealuri în depărtare
   const hm = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 1 });
   for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), hm); s.scale.set(rr(250, 450), rr(50, 110), 120); s.position.set(-1500 + i * 380, 0, rr(-1000, -900)); scene.add(s); }
+}
+
+// ================= decoruri: 5 orașe de pe 5 continente =================
+const LOCS = [
+  { id: 'sydney',  n: 'Sydney',           tara: 'Australia', flag: '🇦🇺' },
+  { id: 'paris',   n: 'Paris',            tara: 'Europa',    flag: '🇫🇷' },
+  { id: 'moscova', n: 'Moscova',          tara: 'Rusia',     flag: '🇷🇺' },
+  { id: 'newyork', n: 'New York',         tara: 'SUA',       flag: '🇺🇸' },
+  { id: 'mexic',   n: 'Ciudad de México', tara: 'Mexic',     flag: '🇲🇽' }
+];
+const LOC = Object.fromEntries(LOCS.map(l => [l.id, l]));
+let themeGroup = null, themeId = '';
+const winTex = (() => { // ferestre aprinse
+  const make = cols => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#05060a'; x.fillRect(0, 0, 64, 128);
+    for (let r = 0; r < 32; r++) for (let c = 0; c < 8; c++) if (Math.random() < 0.32) { x.fillStyle = pick(cols); x.globalAlpha = rr(0.4, 1); x.fillRect(c * 8 + 2, r * 4 + 1, 4, 2); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+  };
+  return { warm: make(['#ffcf7a', '#ffe2a8', '#ffb35a']), cool: make(['#bcd4ff', '#e8f0ff', '#ffe2a8']), mix: make(['#ffcf7a', '#ffe2a8', '#bcd4ff', '#ffb35a']) };
+})();
+const lattice = (() => { // zăbrele pentru Turnul Eiffel
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(0, 0, 64, 64);
+  x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(64, 64); x.moveTo(64, 0); x.lineTo(0, 64); x.stroke();
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 14); return t;
+})();
+const stripes = (cols, n = 8) => {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 16; const x = cv.getContext('2d');
+  for (let i = 0; i < n; i++) { x.fillStyle = cols[i % cols.length]; x.fillRect(i * 64 / n, 0, 64 / n + 1, 16); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+function mat(color, emissive = 0x000000, ei = 0, extra = {}) { return new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: ei, roughness: 0.85, ...extra }); }
+function put(g, geo, m, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) {
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); g.add(o); return o;
+}
+const BOX = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 16).translate(0, 0.5, 0);
+const CONE = new THREE.ConeGeometry(1, 1, 16).translate(0, 0.5, 0);
+const SPH = new THREE.SphereGeometry(1, 20, 14);
+const lamp = (g, x, y, z, c = 0xfff0d0, s = 1.2) => put(g, SPH, new THREE.MeshBasicMaterial({ color: c }), x, y, z, s, s, s);
+function city(g, o) {
+  const N = o.n || 120, inst = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ map: winTex[o.win || 'mix'], color: o.tint || 0x9a9a9a }), N), m = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) {
+    let x = rr(-1100, 1100);
+    if (o.gap && Math.abs(x - o.gap[0]) < o.gap[1]) x += o.gap[1] * 2 * Math.sign(x - o.gap[0] || 1);
+    const h = Math.random() < (o.tall || 0.15) ? rr(o.hmax * 0.5, o.hmax) : rr(12, o.hmax * 0.4);
+    m.compose(new THREE.Vector3(x, 0, rr(o.z0 || -750, o.z1 || -480)), new THREE.Quaternion(), new THREE.Vector3(rr(18, 40), h, rr(18, 30))); inst.setMatrixAt(i, m);
+  }
+  g.add(inst);
+}
+const onion = (() => { const pts = [[0, 0], [5, 1], [8, 4], [8.6, 7], [7.4, 10.5], [4.6, 13.5], [2, 16], [0.6, 18.5], [0, 20.5]].map(([a, b]) => new THREE.Vector2(a / 8.6, b / 8.6)); return new THREE.LatheGeometry(pts, 20); })();
+
+const THEMES = {
+  sydney(g) {
+    city(g, { hmax: 190, tall: 0.3, win: 'cool', z0: -720, z1: -520 });
+    // Opera House: pânze albe luminate
+    const white = mat(0xd8d4cc, 0xfff2e0, 0.2, { side: THREE.DoubleSide });
+    put(g, BOX, mat(0x6a5a4a, 0x553322, 0.15), -150, 0, -360, 170, 9, 70);
+    const sail = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI, 0, Math.PI / 2);
+    [[-215, 30, 1.0], [-185, 38, 1.15], [-150, 46, 1.3], [-112, 36, 1.1], [-85, 26, .9]].forEach(([x, h, s], i) => {
+      put(g, sail, white, x, 9, -350 - (i % 2) * 22, 26 * s, h, 22 * s, Math.PI / 2 + 0.25, -0.35, 0);
+    });
+    // Harbour Bridge: arc de oțel cu luminițe
+    const steel = mat(0x4c5462, 0x1a2030, 0.3);
+    const arch = new THREE.TorusGeometry(130, 2.6, 6, 60, Math.PI);
+    put(g, arch, steel, 170, 0, -420, 1, 0.52, 1);
+    put(g, arch, steel, 170, 0, -420, 0.93, 0.45, 1);
+    put(g, BOX, steel, 170, 34, -420, 330, 3, 14);
+    [[25, 1], [315, 1]].forEach(([x]) => put(g, BOX, mat(0x8a7e6a, 0x403020, 0.3), x, 0, -420, 18, 52, 18));
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI; lamp(g, 170 + Math.cos(a) * 130, Math.sin(a) * 130 * 0.52, -418, 0xfff2d0, 1.3); }
+    for (let i = 1; i < 14; i++) { const x = 170 - 120 + i * 18.5, a = Math.acos(clamp((x - 170) / 130, -1, 1)), top = Math.sin(a) * 130 * 0.52; if (top > 36) put(g, BOX, steel, x, 36, -420, 0.8, top - 36, 0.8); }
+  },
+  paris(g) {
+    city(g, { hmax: 45, tall: 0.1, win: 'warm', n: 160, gap: [70, 90] });
+    // Turnul Eiffel: zăbrele aurii luminate
+    const prof = [[34, 0], [27, 16], [20, 40], [16, 48], [12, 70], [9, 92], [6.5, 112], [4.5, 135], [3, 160], [1.6, 185], [0.6, 205], [0, 215]].map(([r, y]) => new THREE.Vector2(r, y));
+    const gold = new THREE.MeshStandardMaterial({ color: 0xb07a30, emissive: 0xffa040, emissiveIntensity: 0.75, alphaMap: lattice, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: .7 });
+    const tower = new THREE.Mesh(new THREE.LatheGeometry(prof, 4), gold); tower.rotation.y = Math.PI / 4; tower.position.set(70, 0, -430); g.add(tower);
+    const deck = mat(0x8a5a20, 0xffa040, 0.6);
+    put(g, BOX, deck, 70, 46, -430, 44, 4, 44); put(g, BOX, deck, 70, 90, -430, 22, 3, 22); put(g, BOX, deck, 70, 182, -430, 7, 4, 7);
+    lamp(g, 70, 214, -430, 0xffffff, 2.4);
+    // Arcul de Triumf, mai departe
+    const stone = mat(0xcfc3a8, 0xffd9a0, 0.3);
+    put(g, BOX, stone, -170, 0, -470, 14, 50, 22); put(g, BOX, stone, -126, 0, -470, 14, 50, 22); put(g, BOX, stone, -170, 34, -470, 58, 16, 22).position.x = -148;
+    // Sacré-Cœur pe deal
+    put(g, SPH, mat(0x0c1016), -380, 0, -600, 160, 60, 90);
+    put(g, BOX, stone, -380, 55, -600, 36, 22, 26); put(g, SPH, mat(0xefe9dc, 0xfff0d8, 0.45), -380, 84, -600, 13, 16, 13);
+  },
+  moscova(g) {
+    city(g, { hmax: 70, tall: 0.12, win: 'warm' });
+    // zidul Kremlinului cu crenele
+    const brick = mat(0x8a2a22, 0xff6040, 0.22);
+    put(g, BOX, brick, 0, 0, -400, 700, 18, 7);
+    const cren = new THREE.InstancedMesh(BOX, brick, 120), m = new THREE.Matrix4();
+    for (let i = 0; i < 120; i++) { m.compose(new THREE.Vector3(-350 + i * 5.85, 18, -400), new THREE.Quaternion(), new THREE.Vector3(3, 4, 7)); cren.setMatrixAt(i, m); }
+    g.add(cren);
+    // Turnul Spasskaya cu steaua roșie și ceas
+    put(g, BOX, brick, 110, 0, -395, 24, 55, 24); put(g, BOX, brick, 110, 55, -395, 18, 22, 18); put(g, BOX, mat(0x9a9488, 0xffe8c0, 0.1), 110, 77, -395, 13, 16, 13);
+    put(g, CONE, mat(0x2a5a3a, 0x205030, 0.35), 110, 93, -395, 8, 34, 8);
+    put(g, CYL, new THREE.MeshBasicMaterial({ color: 0x8a8678 }), 110, 62, -382.8, 6, 0.3, 6, 0, Math.PI / 2);
+    const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.2 : 5.5; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    put(g, new THREE.ExtrudeGeometry(st, { depth: 1, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xff2a1a }), 110, 132, -395);
+    // Catedrala Sfântul Vasile: turnuri cu cupole ca ceapa, în dungi colorate
+    const domes = [['#d8382c', '#f2e9d8'], ['#2f9a4a', '#f4c430'], ['#2a6ad8', '#f2e9d8'], ['#f4c430', '#d8382c'], ['#2f9a4a', '#d8382c']];
+    const wall = mat(0xb04a32, 0xff7050, 0.25);
+    put(g, CYL, wall, -110, 0, -380, 12, 48, 12); put(g, CONE, mat(0xc89a50, 0xffc070, 0.35), -110, 48, -380, 11, 36, 11); put(g, onion, mat(0xd8a030, 0xffc040, 0.6), -110, 84, -380, 4, 4, 4);
+    [[-150, 30, -372, 9], [-70, 30, -372, 9], [-135, 38, -400, 7], [-85, 38, -400, 7], [-110, 26, -355, 8]].forEach(([x, h, z, r], i) => {
+      put(g, CYL, wall, x, 0, z, r * 0.7, h, r * 0.7);
+      const tx = stripes(domes[i], 10); const dm = new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.45, roughness: .6 });
+      put(g, onion, dm, x, h, z, r, r * 1.1, r); put(g, CYL, mat(0xd8a030, 0xffc040, 0.6), x, h + r * 2.3, z, 0.4, 5, 0.4);
+    });
+  },
+  newyork(g) {
+    city(g, { hmax: 240, tall: 0.45, win: 'cool', n: 170, z0: -760, z1: -470 });
+    // Empire State Building cu vârful luminat
+    const lime = mat(0x6a6a66, 0xc8c0a8, 0.1);
+    put(g, BOX, lime, 40, 0, -480, 46, 170, 34); put(g, BOX, lime, 40, 170, -480, 34, 40, 26); put(g, BOX, lime, 40, 210, -480, 22, 30, 18);
+    put(g, BOX, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 40, 240, -480, 14, 10, 12); put(g, BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), 40, 250, -480, 10, 8, 9); put(g, BOX, new THREE.MeshBasicMaterial({ color: 0x3a6aff }), 40, 258, -480, 7, 8, 6);
+    put(g, CYL, lime, 40, 266, -480, 2.5, 25, 2.5); lamp(g, 40, 292, -480, 0xffffff, 1.8);
+    // One World Trade Center: turn de sticlă care se îngustează
+    const glass = new THREE.MeshStandardMaterial({ color: 0x1a2430, emissive: 0x6a8ab0, emissiveIntensity: 0.14, roughness: .3, metalness: .6, map: winTex.cool });
+    const wtc = new THREE.Mesh(new THREE.CylinderGeometry(11, 26, 270, 4).translate(0, 135, 0), glass); wtc.rotation.y = Math.PI / 4; wtc.position.set(-170, 0, -520); g.add(wtc);
+    put(g, CYL, mat(0xaaaaaa, 0xffffff, 0.4), -170, 270, -520, 1.4, 60, 1.4); lamp(g, -170, 332, -520, 0xff4040, 1.6);
+    // Statuia Libertății pe insulă
+    const cu = mat(0x5f9a86, 0x6fd0b0, 0.4), ped = mat(0xb8ae98, 0xffe0b0, 0.3);
+    const sx = -250, sz = -300;
+    put(g, CYL, mat(0x6a6050, 0x302010, 0.2), sx, 0, sz, 28, 6, 28);
+    put(g, BOX, ped, sx, 6, sz, 16, 26, 16); put(g, BOX, ped, sx, 32, sz, 11, 8, 11);
+    put(g, CYL, cu, sx, 40, sz, 4.8, 22, 4.8).geometry = new THREE.CylinderGeometry(0.55, 1, 1, 12).translate(0, 0.5, 0);
+    put(g, SPH, cu, sx, 65, sz, 2.6, 3, 2.6);
+    for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.32; put(g, CONE, cu, sx + Math.cos(a) * 2.4, 66.5 + Math.sin(a + Math.PI / 2) * 0.5, sz + 1.2, 0.5, 3.6, 0.5, 0, 0, -Math.cos(a) * 1.2); }
+    put(g, CYL, cu, sx + 3.6, 58, sz, 1.1, 18, 1.1, 0, 0, -0.18);
+    put(g, CYL, mat(0xd0a040, 0xffc050, 0.8), sx + 6.8, 75, sz, 1.8, 3, 1.8);
+    put(g, SPH, new THREE.MeshBasicMaterial({ color: 0xffd060 }), sx + 6.8, 79.5, sz, 1.9, 2.6, 1.9);
+  },
+  mexic(g) {
+    city(g, { hmax: 90, tall: 0.15, win: 'warm' });
+    // Piramida Soarelui, luminată cu reflectoare
+    const sand = mat(0x8a6a48, 0xffb070, 0.2);
+    [[210, 18], [170, 16], [130, 15], [92, 13], [56, 11]].reduce((y, [w, h]) => { put(g, BOX, sand, -150, y, -430, w, h, w); return y + h; }, 0);
+    put(g, BOX, mat(0x7a5a3a, 0xff9050, 0.35), -150, 0, -325, 18, 73, 4).rotation.x = -0.88;
+    put(g, BOX, mat(0x8a6040, 0xffa060, 0.45), -150, 73, -430, 24, 10, 24);
+    lamp(g, -150, 87, -430, 0xffb050, 2);
+    // Îngerul Independenței: coloană cu statuie aurie
+    const stone = mat(0x9a948a, 0xfff0d8, 0.12), au = new THREE.MeshStandardMaterial({ color: 0xd0a040, emissive: 0xffc040, emissiveIntensity: 0.9, roughness: .4, metalness: .6, side: THREE.DoubleSide });
+    put(g, BOX, stone, 110, 0, -360, 22, 12, 22); put(g, CYL, stone, 110, 12, -360, 3.2, 72, 3.2); put(g, CYL, stone, 110, 84, -360, 4.5, 4, 4.5);
+    put(g, CYL, au, 110, 88, -360, 1.2, 8, 1.2); put(g, SPH, au, 110, 97, -360, 1.1, 1.1, 1.1);
+    const wing = new THREE.PlaneGeometry(6, 3).translate(3, 0, 0);
+    put(g, wing, au, 111, 94, -360, 1, 1, 1, 0, 0, 0.5); put(g, wing, au, 109, 94, -360, 1, 1, 1, Math.PI, 0, 0.5);
+    put(g, CYL, au, 113, 93, -360, 0.3, 8, 0.3, 0, 0, -0.5);
+    // Catedrala Metropolitană cu două turnuri
+    const cat = mat(0x7a6e60, 0xffd8a8, 0.13);
+    put(g, BOX, cat, 290, 0, -460, 90, 34, 40);
+    [255, 325].forEach(x => { put(g, BOX, cat, x, 0, -460, 20, 66, 20); put(g, CYL, cat, x, 66, -460, 6, 10, 6); put(g, SPH, mat(0x8a7e6a, 0xffe0b0, 0.15), x, 80, -460, 6, 6, 6); });
+    put(g, SPH, mat(0x8a7e6a, 0xffe0b0, 0.15), 290, 40, -460, 12, 14, 12);
+  }
+};
+const GROUND = { sydney: 0x1b2418, paris: 0x1c2218, moscova: 0x6a7282, newyork: 0x1a1f1a, mexic: 0x2a2418 };
+function setTheme(id) {
+  if (!THEMES[id]) id = 'sydney';
+  if (id === themeId) return;
+  if (themeGroup) { scene.remove(themeGroup); themeGroup.traverse(o => { if (o.isMesh && o.geometry !== BOX && o.geometry !== CYL && o.geometry !== CONE && o.geometry !== SPH && o.geometry !== onion) o.geometry.dispose(); }); }
+  themeGroup = new THREE.Group(); THEMES[id](themeGroup); themeGroup.scale.setScalar(1.5); themeGroup.position.z = 330; scene.add(themeGroup); themeId = id;
+  groundMat.color.setHex(GROUND[id]);
 }
 
 // rampele de lansare (cutii cu tuburi) și numerele lor
@@ -1135,7 +1288,7 @@ function burst(s) {
 }
 
 // ================= camera =================
-const cam = { th: 0.18, ph: 0.1, r: 270, target: new THREE.Vector3(0, 80, 0), yaw: 0, pitch: 0.3, fov: 62 };
+const cam = { th: 0.18, ph: 0.1, r: 270, target: new THREE.Vector3(0, 80, 0), yaw: 0, pitch: 0.24, fov: 62 };
 function placeCamera() {
   if (S.mode === 'show' || S.view === 'public') {
     camera.position.set(0, QY + 1.72, AUD_Z + 14);
@@ -1177,7 +1330,7 @@ function stockList() {
 }
 const stockValue = () => stockList().reduce((a, s) => a + TY[s.ty].price * s.n, 0);
 let cur = null;
-function refresh() { cur = evaluate(S.client.X, S.plan); renderBrief(); drawTimeline(); renderRacks(); }
+function refresh() { if (!LOC[S.client.loc]) S.client.loc = LOCS[(S.round - 1) % LOCS.length].id; setTheme(S.client.loc); cur = evaluate(S.client.X, S.plan); renderBrief(); drawTimeline(); renderRacks(); }
 
 function renderBrief() {
   const c = S.client;
@@ -1185,7 +1338,7 @@ function renderBrief() {
   const pay = Math.round(c.fee * cur.total * (cur.total >= 0.95 ? 1.15 : 1));
   const open = $('brief').classList.contains('open');
   $('brief').innerHTML = `
-    <div class="who"><span class="av">${c.av}</span><div><b>${c.name}</b><small>${c.who} · onorariu ${lei(c.fee)}</small></div></div>
+    <div class="who"><span class="av">${c.av}</span><div><b>${c.name}</b><small>📍 ${LOC[c.loc].flag} ${LOC[c.loc].n}, ${LOC[c.loc].tara}</small><small>${c.who} · onorariu ${lei(c.fee)}</small></div></div>
     <div class="say">„${c.say}”</div>
     <ul class="exps">${c.X.map((e, i) => { const t = expText(e), r = cur.res[i]; const cl = r.s >= 0.999 ? 'ok' : r.s >= 0.5 ? 'half' : ''; return `<li class="${cl}"><span class="ic">${t.i}</span><span class="tx">${t.t}</span><span class="st">${r.s >= 0.999 ? '✓ ' : ''}${r.lbl}</span></li>`; }).join('')}</ul>
     <div class="sum">
@@ -1468,7 +1621,7 @@ function startShow() {
   showT = Math.min(0, sim.first) - 2.5; // scurtă pauză de liniște
   showEnd = sim.last + 2;
   speed = 1; $('bSpeed').textContent = '⏩ 1×';
-  cam.yaw = 0; cam.pitch = 0.3; cam.fov = 62;
+  cam.yaw = 0; cam.pitch = 0.24; cam.fov = 62;
   lastLight = 0; boredSaid = false;
   const g = S.client.X.find(e => e.k === 'gap'); gapLimit = g ? g.s : 6;
   toast('🤫 Se sting luminile… Trage cu mouse-ul/degetul ca să te uiți în jur.', 2.5);
@@ -1562,6 +1715,7 @@ function newRound() {
   hidePanel(); hud(); setTab('shop'); setM(isMob() ? 'client' : 'shop'); refresh(); saveGame();
   const c = S.client;
   showPanel(`<h2>${c.av} Client nou</h2>
+    <p style="text-align:center;font-size:15px;margin:0">📍 Spectacolul are loc în <b>${LOC[c.loc].flag} ${LOC[c.loc].n}, ${LOC[c.loc].tara}</b></p>
     <p style="text-align:center;font-size:17px"><b>${c.name}</b><br><span style="opacity:.75">${c.who}:</span> „${c.say}”</p>
     <ul class="res">${c.X.map(e => { const t = expText(e); return `<li class="y"><span>${t.i} ${t.t}</span></li>`; }).join('')}</ul>
     <div class="stats"><div>Onorariu (dacă sunt mulțumiți 100%)<b>${lei(c.fee)}</b></div><div>Bugetul tău${c.avans ? ' (cu avans)' : ''}<b>${lei(S.money)}</b></div></div>
@@ -1588,8 +1742,13 @@ function help(first) {
   const r = $('bReset'); if (r) r.onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); };
 }
 $('bHelp').onclick = () => help(false);
+$('bLoc').onclick = () => {
+  const cur0 = S.client ? S.client.loc : themeId, i = LOCS.findIndex(l => l.id === cur0), nx = LOCS[(i + 1) % LOCS.length];
+  if (S.client) { S.client.loc = nx.id; refresh(); saveGame(); } else setTheme(nx.id);
+  toast(`📍 ${nx.flag} ${nx.n}, ${nx.tara}`, 1.8);
+};
 $('bSound').onclick = () => { S.sound = !S.sound; $('bSound').textContent = S.sound ? '🔊' : '🔇'; if (master) master.gain.value = S.sound ? 0.9 : 0; saveGame(); };
-$('bView').onclick = () => { S.view = S.view === 'public' ? '' : 'public'; $('bView').textContent = S.view === 'public' ? '🗺️' : '👀'; if (S.view === 'public') { cam.yaw = 0; cam.pitch = 0.3; } };
+$('bView').onclick = () => { S.view = S.view === 'public' ? '' : 'public'; $('bView').textContent = S.view === 'public' ? '🗺️' : '👀'; if (S.view === 'public') { cam.yaw = 0; cam.pitch = 0.24; } };
 addEventListener('keydown', e => { if (e.key === 'm' || e.key === 'M') $('bSound').click(); if (e.key === 'Escape' && S.mode === 'show') endShow(); });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1626,6 +1785,7 @@ function frame() {
 }
 
 // ================= start =================
+setTheme('sydney');
 const had = loadSave();
 $('bSound').textContent = S.sound ? '🔊' : '🔇';
 S.mode = 'plan';
