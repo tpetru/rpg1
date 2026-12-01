@@ -1,5 +1,5 @@
 // Bara fixă de sus cu linkuri către toate jocurile (no-santos.com/games/).
-// Se include imediat după <body> cu <script src="/games/topbar.js"></script>.
+// Se include imediat după <body> cu <script src="/games/topbar.js?v=20261201"></script>.
 // Lista jocurilor e aici o singură dată; pagina /games/ o citește din window.NS_GAMES.
 // Seteaza variabila CSS --gb (înălțimea barei) pe <html>, ca jocurile să-și mute HUD-ul sub ea:
 //   #hud { top: calc(12px + var(--gb, 0px)); }
