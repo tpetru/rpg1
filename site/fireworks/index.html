@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Fireworks 3D</title>
+<meta name="description" content="Organizezi spectacole de artificii: afli ce vrea publicul, cumperi artificii din buget, le așezi pe rampe cu timer și privești show-ul de jos, în 3D.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas { display: block; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; color: inherit; }
+  input, select { font: inherit; color: inherit; }
+  .chip { background: rgba(14, 16, 26, .72); border-radius: 12px; padding: 7px 12px; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .card { background: rgba(14, 16, 26, .86); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 6; border: 1px solid rgba(255,255,255,.07); }
+
+  #hud { position: fixed; left: 50%; transform: translateX(-50%); top: calc(10px + var(--gb, 0px)); display: flex; gap: 6px; pointer-events: none; z-index: 5; white-space: nowrap; }
+  #hud .chip { font-weight: 800; font-size: 15px; }
+  #rep { color: #ffcf3a; letter-spacing: 1px; }
+  #btns { position: fixed; right: 400px; bottom: 10px; display: flex; gap: 6px; z-index: 7; }
+  .ib { width: 40px; height: 40px; font-size: 19px; background: rgba(14, 16, 26, .72); color: #fff; }
+  .ib:hover { background: rgba(30, 34, 50, .92); }
+
+  /* stânga: clientul și așteptările */
+  #brief { position: fixed; left: 10px; top: calc(10px + var(--gb, 0px)); width: 350px; max-height: calc(100vh - 20px - var(--gb, 0px)); overflow: auto; display: flex; flex-direction: column; }
+  .who { display: flex; align-items: center; gap: 9px; }
+  .who .av { font-size: 32px; }
+  .who b { font-size: 16px; }
+  .who small { display: block; opacity: .7; font-size: 12px; }
+  .who .tog { margin-left: auto; display: none; background: #2a3042; width: 30px; height: 30px; }
+  .say { font-size: 14px; font-weight: 600; margin: 8px 0 6px; line-height: 1.35; color: #ffe2a8; }
+  .exps { list-style: none; margin: 4px 0 8px; padding: 0; }
+  .exps li { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; margin: 4px 0; background: rgba(255, 90, 70, .13); font-size: 13.5px; line-height: 1.25; }
+  .exps li .ic { font-size: 18px; width: 22px; text-align: center; flex: none; }
+  .exps li .tx { flex: 1; }
+  .exps li .st { font-weight: 800; font-size: 12.5px; color: #ff9b8a; white-space: nowrap; }
+  .exps li.half { background: rgba(255, 200, 60, .13); } .exps li.half .st { color: #ffd34a; }
+  .exps li.ok { background: rgba(70, 220, 110, .14); } .exps li.ok .st { color: #7df59a; }
+  .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12.5px; margin-bottom: 8px; }
+  .sum div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 8px; }
+  .sum b { display: block; font-size: 16px; }
+  .sum b.pos { color: #7df59a; } .sum b.neg { color: #ff8a7a; }
+  #bStart { width: 100%; padding: 12px; font-size: 18px; font-weight: 800; background: linear-gradient(90deg, #b8325a, #e0622a); box-shadow: 0 4px 0 #6d1c33; }
+  #bStart:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #6d1c33; }
+  #bStart:disabled { opacity: .4; cursor: default; }
+  .hint { font-size: 12px; opacity: .65; margin-top: 7px; line-height: 1.35; }
+
+  /* dreapta: magazin și plan */
+  #side { position: fixed; right: 10px; top: calc(10px + var(--gb, 0px)); bottom: 10px; width: 380px; display: flex; flex-direction: column; padding: 10px; }
+  #tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #tabs button { background: #262c3c; padding: 9px 4px; font-weight: 800; font-size: 14.5px; }
+  #tabs button.on { background: #6b2a8f; }
+  #tabs button:hover:not(.on) { background: #343b50; }
+  #pane { flex: 1; overflow: auto; margin-top: 8px; padding-right: 2px; }
+  .it { padding: 8px 9px; border-radius: 12px; background: rgba(255,255,255,.05); margin-bottom: 6px; }
+  .it .row { display: flex; align-items: center; gap: 8px; }
+  .it .e { font-size: 24px; width: 30px; text-align: center; flex: none; }
+  .it .tx { flex: 1; min-width: 0; }
+  .it .tx b { font-size: 14px; display: block; }
+  .it .tx small { opacity: .7; font-size: 11.5px; display: block; line-height: 1.3; }
+  .it .pr { font-weight: 800; font-size: 14px; color: #ffd76a; white-space: nowrap; }
+  .cols { display: flex; flex-wrap: wrap; gap: 4px; margin: 7px 0 0 38px; align-items: center; }
+  .cbtn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px 3px 4px; border-radius: 9px; background: rgba(255,255,255,.07); font-size: 12px; font-weight: 700; }
+  .cbtn i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
+  .cbtn em { font-style: normal; background: #6b2a8f; border-radius: 6px; padding: 0 5px; margin-left: 2px; }
+  .cbtn:hover { background: rgba(255,255,255,.16); }
+  .cbtn .m { margin-left: 3px; padding: 0 5px; border-radius: 6px; background: rgba(255,80,70,.35); }
+  .pv { background: rgba(255,255,255,.08); width: 30px; height: 30px; font-size: 15px; flex: none; }
+  .pv:hover { background: rgba(255,255,255,.18); }
+  .sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; opacity: .6; margin: 10px 2px 6px; }
+  .stock { display: flex; flex-wrap: wrap; gap: 5px; }
+  .stock button { background: #262c3c; padding: 6px 9px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+  .stock button:hover { background: #3a4260; }
+  .stock button i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .tools { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .tools button { background: #262c3c; padding: 6px 10px; font-size: 12.5px; font-weight: 700; }
+  .tools button:hover { background: #3a4260; }
+  #tl { width: 100%; height: 130px; display: block; background: rgba(0,0,0,.35); border-radius: 10px; }
+  .cue { display: grid; grid-template-columns: 26px 1fr auto auto 26px; gap: 6px; align-items: center; padding: 6px 7px; border-radius: 11px; background: rgba(255,255,255,.05); margin-bottom: 5px; font-size: 13px; }
+  .cue .e { font-size: 19px; text-align: center; }
+  .cue .nm b { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+  .cue .nm b i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .cue .nm small { opacity: .65; font-size: 11px; }
+  .cue label { display: flex; flex-direction: column; font-size: 10px; opacity: .85; gap: 1px; }
+  .cue select, .cue input { background: #1b2030; border: 1px solid #39415a; border-radius: 7px; padding: 4px 4px; font-size: 13px; font-weight: 700; }
+  .cue input { width: 62px; }
+  .cue .x { background: rgba(255,80,70,.22); width: 26px; height: 26px; font-size: 13px; }
+  .cue .x:hover { background: rgba(255,80,70,.5); }
+  .cue.hl { outline: 2px solid #ffcf3a; }
+  .empty { opacity: .6; font-size: 13px; padding: 10px 4px; line-height: 1.4; }
+
+  /* în timpul spectacolului */
+  #show { position: fixed; left: 0; right: 0; bottom: 14px; display: none; justify-content: center; gap: 8px; z-index: 7; }
+  #show .chip { font-weight: 800; font-size: 15px; display: flex; align-items: center; }
+  #show button { background: rgba(14,16,26,.78); padding: 8px 14px; font-weight: 800; }
+  #show button:hover { background: rgba(40,44,64,.92); }
+  body.showing #brief, body.showing #side, body.showing #btns .plan-only { display: none; }
+  body.showing #show { display: flex; }
+  body.noclient #brief, body.noclient #side, body.noclient #bView { display: none; }
+  body.showing #btns { right: 10px; bottom: auto; top: calc(10px + var(--gb, 0px)); }
+  #react { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+  #react span { position: absolute; font-weight: 800; font-size: 20px; color: #fff; text-shadow: 0 2px 6px #000; animation: up 2.6s ease-out forwards; white-space: nowrap; }
+  @keyframes up { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-90px); } }
+
+  #toast { position: fixed; left: 50%; top: calc(60px + var(--gb, 0px)); transform: translateX(-50%); z-index: 20; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+
+  #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 3, 8, .55); z-index: 30; padding: 16px; }
+  #overlay.show { display: flex; }
+  .panel { background: #f3f1f8; color: #1d1b26; border-radius: 20px; padding: 22px 24px; max-width: 560px; width: 100%; max-height: calc(100vh - 32px - var(--gb, 0px)); overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); user-select: text; -webkit-user-select: text; margin-top: var(--gb, 0px); }
+  .panel h1 { margin: 0 0 8px; font-size: 30px; text-align: center; }
+  .panel h2 { margin: 0 0 8px; font-size: 22px; text-align: center; }
+  .panel p, .panel li { line-height: 1.45; font-size: 15px; }
+  .panel ol { padding-left: 22px; }
+  .res { list-style: none; padding: 0; margin: 8px 0; }
+  .res li { padding: 7px 10px; border-radius: 10px; margin: 4px 0; background: #f7d6d0; display: flex; gap: 8px; font-size: 14px; }
+  .res li.g { background: #d6efd8; } .res li.y { background: #f6ecc8; }
+  .res li span { flex: 1; } .res li b { white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+  .stats div { background: #e4e1ec; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .stats b { display: block; font-size: 21px; }
+  .quote { text-align: center; font-size: 17px; font-weight: 700; margin: 6px 0 10px; }
+  .big { text-align: center; font-size: 34px; letter-spacing: 3px; color: #e0a800; margin: 2px 0; }
+  .go { display: block; margin: 14px auto 2px; padding: 12px 30px; font-size: 20px; font-weight: 800; background: #8a2bb8; color: #fff; box-shadow: 0 4px 0 #511a6d; }
+  .go:active { transform: translateY(3px); box-shadow: 0 1px 0 #511a6d; }
+  .go2 { display: block; margin: 8px auto 0; padding: 8px 18px; font-size: 15px; font-weight: 700; background: #d9d5e3; color: #23202c; }
+
+  @media (max-width: 900px) {
+    #hud { left: 8px; transform: none; top: calc(8px + var(--gb, 0px)); }
+    #hud .chip { font-size: 13px; padding: 5px 8px; }
+    #btns { right: 8px; top: calc(8px + var(--gb, 0px)); bottom: auto; }
+    .ib { width: 34px; height: 34px; font-size: 16px; }
+    #brief { left: 6px; right: 6px; width: auto; top: calc(48px + var(--gb, 0px)); max-height: 38vh; padding: 8px 10px; }
+    #brief .who .tog { display: block; }
+    #brief:not(.open) .say, #brief:not(.open) .sum, #brief:not(.open) .hint, #brief:not(.open) .exps li.ok { display: none; }
+    .exps li { padding: 4px 7px; font-size: 12.5px; margin: 3px 0; }
+    #bStart { padding: 9px; font-size: 16px; }
+    #side { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; height: 44vh; padding: 8px; }
+    #tl { height: 96px; }
+    .panel { padding: 16px; } .panel h1 { font-size: 25px; }
+  }
+  @media (max-width: 480px) { #rep { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script src="/games/topbar.js"></script>
+<div id="hud">
+  <div class="chip" id="money">💰 0 lei</div>
+  <div class="chip" id="round">🎆 Runda 1</div>
+  <div class="chip" id="rep">★★★☆☆</div>
+</div>
+<div id="btns">
+  <button class="ib plan-only" id="bView" title="Vezi ca publicul">👀</button>
+  <button class="ib" id="bSound" title="Sunet (M)">🔊</button>
+  <button class="ib" id="bHelp" title="Ajutor">❔</button>
+</div>
+<div class="card" id="brief"></div>
+<div class="card" id="side">
+  <div id="tabs"><button data-t="shop" class="on">🛒 Magazin</button><button data-t="plan">🧨 Plan</button></div>
+  <div id="pane"></div>
+</div>
+<div id="show">
+  <div class="chip" id="showT">⏱ 0.0 s</div>
+  <button id="bSpeed">⏩ 1×</button>
+  <button id="bSkip">⏭ Sari la final</button>
+</div>
+<div id="react"></div>
+<div id="toast" class="chip"></div>
+<div id="overlay" class="show"><div class="panel" id="panel"><h1>🎆 Fireworks</h1><p style="text-align:center">Se pregătesc rampele…</p></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rr = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.floor(rr(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lei = n => Math.round(n).toLocaleString('ro-RO') + ' lei';
+const r50 = n => Math.round(n / 50) * 50;
+const SAVE = 'fireworks3d';
+const G = 9.81;
+const SLOTS = 10;
+const slotX = i => -81 + i * 18;
+const AUD_Z = 300;          // unde stă publicul (distanța până la rampe, în metri)
+const QY = 5;               // publicul stă pe faleză, la 5 m deasupra apei
+const WIND = 2.2;           // vânt ușor spre dreapta (m/s)
+
+// ================= culori și artificii =================
+const COL = {
+  rosu:     { n: 'roșu',     hex: '#ff2d1e', rgb: [1.0, 0.16, 0.08] },
+  verde:    { n: 'verde',    hex: '#33ff5a', rgb: [0.15, 1.0, 0.25] },
+  albastru: { n: 'albastru', hex: '#3d7bff', rgb: [0.15, 0.35, 1.0] },
+  galben:   { n: 'galben',   hex: '#ffe534', rgb: [1.0, 0.85, 0.12] },
+  auriu:    { n: 'auriu',    hex: '#ffab3a', rgb: [1.0, 0.55, 0.14] },
+  argintiu: { n: 'argintiu', hex: '#eef2ff', rgb: [0.9, 0.93, 1.0] },
+  violet:   { n: 'violet',   hex: '#c04dff', rgb: [0.65, 0.2, 1.0] },
+  mix:      { n: 'multicolor', hex: 'conic-gradient(#ff2d1e,#ffe534,#33ff5a,#3d7bff,#c04dff,#ff2d1e)', rgb: [1, 1, 1] }
+};
+const PAL = ['rosu', 'verde', 'albastru', 'galben', 'auriu', 'argintiu', 'violet'];
+const dot = c => c === 'mix' ? `background:${COL.mix.hex}` : `background:${COL[c].hex};color:${COL[c].hex}`;
+
+// forma = cum arată explozia; dur = câte secunde se vede pe cer
+const SHAPE = {
+  bujor:      { n: 'bujor',      pl: 'bujori',      icon: '🌸', dur: 2.6 },
+  crizantema: { n: 'crizantemă', pl: 'crizanteme',  icon: '🌼', dur: 3.2 },
+  inel:       { n: 'inel',       pl: 'inele',       icon: '⭕', dur: 2.6 },
+  inima:      { n: 'inimă',      pl: 'inimi',       icon: '❤️', dur: 2.6 },
+  stea:       { n: 'stea',       pl: 'stele',       icon: '⭐', dur: 2.6 },
+  salcie:     { n: 'salcie',     pl: 'sălcii',      icon: '🌾', dur: 6.0 },
+  palmier:    { n: 'palmier',    pl: 'palmieri',    icon: '🌴', dur: 4.2 },
+  cruce:      { n: 'crossette',  pl: 'crossette',   icon: '✳️', dur: 3.2 },
+  sclipici:   { n: 'sclipici',   pl: 'sclipici',    icon: '✨', dur: 3.6 },
+  salut:      { n: 'salut',      pl: 'saluturi',    icon: '💥', dur: 0.6 },
+  mic:        { n: 'bujor mic',  pl: 'bujori mici', icon: '🎇', dur: 2.0 }
+};
+const ALLC = ['rosu', 'verde', 'albastru', 'galben', 'violet', 'argintiu'];
+const TYPES = [
+  { id: 'bujor75',  shape: 'bujor',      cal: 75,  h: 90,  price: 60,  colors: ALLC, n: 'Bujor 75 mm', desc: 'Sferă simplă de stele colorate. Ieftin și sigur.' },
+  { id: 'bujor100', shape: 'bujor',      cal: 100, h: 120, price: 95,  colors: ALLC, n: 'Bujor 100 mm', desc: 'Sferă mare, mai sus.' },
+  { id: 'criz',     shape: 'crizantema', cal: 100, h: 120, price: 115, colors: ALLC, n: 'Crizantemă', desc: 'Sferă cu dâre scânteietoare după fiecare stea.' },
+  { id: 'inel',     shape: 'inel',       cal: 100, h: 115, price: 130, colors: ALLC, n: 'Inel', desc: 'Un cerc perfect pe cer.' },
+  { id: 'inima',    shape: 'inima',      cal: 100, h: 110, price: 150, colors: ['rosu', 'violet', 'argintiu', 'galben'], n: 'Inimă', desc: 'Formă de inimă, se vede cel mai bine din față.' },
+  { id: 'stea',     shape: 'stea',       cal: 100, h: 115, price: 150, colors: ['galben', 'argintiu', 'albastru', 'rosu', 'verde'], n: 'Stea', desc: 'Stea cu cinci colțuri.' },
+  { id: 'cruce',    shape: 'cruce',      cal: 100, h: 125, price: 140, colors: ALLC, n: 'Crossette', desc: 'Fiecare stea se rupe în patru, ca o plasă.' },
+  { id: 'sclipici', shape: 'sclipici',   cal: 100, h: 125, price: 125, colors: ['argintiu', 'auriu'], n: 'Sclipici (strobe)', desc: 'Stele care clipesc și pâlpâie.' },
+  { id: 'palmier',  shape: 'palmier',    cal: 125, h: 150, price: 175, colors: ['auriu', 'verde', 'rosu'], n: 'Palmier 125 mm', desc: 'Câteva brațe groase cu dâre, ca frunzele de palmier.' },
+  { id: 'salcie',   shape: 'salcie',     cal: 125, h: 150, price: 190, colors: ['auriu'], n: 'Salcie aurie 125 mm', desc: 'Dâre aurii lungi care cad încet ca o salcie.' },
+  { id: 'gigant',   shape: 'bujor',      cal: 150, h: 200, price: 330, colors: ['rosu', 'verde', 'albastru', 'auriu', 'argintiu', 'violet'], n: 'Bombă gigant 150 mm', desc: 'Cea mai mare. Explodează la 200 m și umple cerul.' },
+  { id: 'salut',    shape: 'salut',      cal: 75,  h: 100, price: 45,  colors: ['argintiu'], n: 'Salut (bubuitură)', desc: 'Fulger alb și bubuitură puternică. Nu toată lumea o vrea.', loud: true },
+  { id: 'fantana',  kind: 'fountain', dur: 15, h: 8,  price: 45,  colors: ['auriu', 'argintiu'], n: 'Fântână', desc: 'Jet de scântei de la sol, 15 secunde. Umple pauzele.' },
+  { id: 'bat25',    kind: 'cake', shots: 25,  dur: 12, h: 45, price: 220, colors: ['mix'], n: 'Baterie 25 focuri', desc: '25 de bujori mici multicolori în 12 secunde, la 45 m.' },
+  { id: 'bat100',   kind: 'cake', shots: 100, dur: 10, h: 55, price: 520, colors: ['mix'], n: 'Baterie finală 100', desc: '100 de focuri în 10 secunde. Pentru final.' }
+];
+const TY = Object.fromEntries(TYPES.map(t => [t.id, t]));
+const icon = ty => ty.kind === 'fountain' ? '⛲' : ty.kind === 'cake' ? '🎇' : SHAPE[ty.shape].icon;
+const rise = h => Math.sqrt(2 * h / G);           // cât urcă bomba până la explozie
+const calN = { 75: 150, 100: 230, 125: 300, 150: 520 };
+const calR = { 75: 34, 100: 46, 125: 58, 150: 92 };
+
+// ================= stare =================
+const S = {
+  money: 1500, round: 1, rep: 3, sound: true, stock: {}, plan: [], client: null, mode: 'plan',
+  spent: 0, tab: 'shop', nextId: 1, best: 0, played: 0
+};
+const skey = (ty, c) => ty + '|' + c;
+function saveGame() {
+  try { localStorage.setItem(SAVE, JSON.stringify({ money: S.money, round: S.round, rep: S.rep, sound: S.sound, stock: S.stock, plan: S.plan, client: S.client, spent: S.spent, nextId: S.nextId, best: S.best, played: S.played })); } catch (e) {}
+}
+function loadSave() {
+  try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.client) Object.assign(S, d); return !!(d && d.client); } catch (e) { return false; }
+}
+
+// ================= clienți și așteptări =================
+const CLIENTS = [
+  { n: 'Nunta Ioanei și a lui Vlad', who: 'Mireasa', av: '👰', say: 'Vrem ceva romantic, să plângă toată lumea de emoție!', cols: ['rosu', 'violet', 'argintiu'], shapes: ['inima', 'inel', 'salcie'], quiet: .6 },
+  { n: 'Revelion în Piața Mare', who: 'Primarul', av: '🥂', say: 'La miezul nopții vreau să se vadă din tot orașul. Și un final de neuitat!', cols: ['auriu', 'argintiu', 'rosu'], shapes: ['salcie', 'sclipici', 'palmier'], loud: .5, finale: 1 },
+  { n: 'Zilele Orașului', who: 'Doamna de la cultură', av: '🏙️', say: 'Lumea vine cu copiii, vrem culoare multă și să nu stea cerul gol.', cols: ['verde', 'albastru', 'galben'], shapes: ['crizantema', 'cruce', 'palmier'] },
+  { n: 'Ziua Națională', who: 'Prefectul', av: '🇷🇴', say: 'Roșu, galben și albastru, cum altfel? Și ceva care să se audă!', cols: ['rosu', 'galben', 'albastru'], shapes: ['stea', 'bujor'], loud: .7 },
+  { n: 'Aniversare 50 de ani', who: 'Domnul Popescu', av: '🎂', say: 'Soția mea face 50 de ani. Ceva elegant, auriu, cu stele.', cols: ['auriu', 'violet', 'argintiu'], shapes: ['stea', 'inima', 'salcie'], quiet: .3 },
+  { n: 'Festivalul de muzică', who: 'Organizatorul', av: '🎸', say: 'După ultimul concert, vreau artificii pe ritm. Multe și dese!', cols: ['violet', 'verde', 'albastru'], shapes: ['cruce', 'sclipici', 'inel'], loud: .4, finale: 1 },
+  { n: 'Inaugurarea mallului', who: 'Directorul de marketing', av: '🛍️', say: 'Să fie colorat ca vitrinele noastre și să țină destul cât să filmeze presa.', cols: ['galben', 'rosu', 'verde'], shapes: ['palmier', 'inel', 'crizantema'] },
+  { n: 'Botezul micuței Maria', who: 'Nașa', av: '👶', say: 'E și bebelușul acolo, deci fără bubuituri, vă rog. Dar să fie drăguț.', cols: ['albastru', 'argintiu', 'violet'], shapes: ['inima', 'stea'], quiet: 1 },
+  { n: 'Sărbătoarea recoltei', who: 'Primarul comunei', av: '🌾', say: 'La noi la sat n-a mai fost așa ceva. Să se vadă de sus, din dealuri!', cols: ['auriu', 'verde', 'rosu'], shapes: ['palmier', 'salcie', 'bujor'] },
+  { n: 'Gala sportului', who: 'Președintele clubului', av: '🏆', say: 'Am câștigat campionatul! Vrem verde și alb, ca pe stadion, și un final cu bubuituri.', cols: ['verde', 'argintiu'], shapes: ['cruce', 'stea', 'bujor'], loud: .8, finale: 1 },
+  { n: 'Seară la aeroportul vechi', who: 'Șeful de tură', av: '✈️', say: 'Suntem lângă pistă. Nimic prea sus, dar să fie frumos.', cols: ['albastru', 'argintiu', 'verde'], shapes: ['inel', 'crizantema', 'sclipici'], ceil: 1 }
+];
+
+function genClient(L) {
+  for (let tries = 0; tries < 40; tries++) {
+    const c = pick(CLIENTS);
+    if (L < 3 && c.ceil) continue;
+    const X = [];
+    const ceil = c.ceil ? (L < 6 ? 125 : 115) : 0;
+    // durata
+    const mid = clamp(28 + L * 6 + ri(-4, 6), 26, 110), half = ri(7, 11) - Math.min(3, Math.floor(L / 3));
+    X.push({ k: 'dur', a: mid - half, b: mid + half });
+    // culori
+    const cols = shuffle(c.cols.slice());
+    const nc = c.cols.length >= 3 && L >= 2 ? 2 : 1;
+    for (let i = 0; i < nc; i++) X.push({ k: 'color', c: cols[i], n: 2 + Math.floor(L / 2) + (i ? -1 : 0) });
+    // forme
+    const shapes = shuffle(c.shapes.filter(s => !ceil || TYPES.some(t => t.shape === s && t.h <= ceil)));
+    X.push({ k: 'shape', s: shapes[0], n: 1 + Math.floor(L / 3) });
+    if (L >= 4 && shapes[1]) X.push({ k: 'shape', s: shapes[1], n: 1 + Math.floor(L / 5) });
+    // restul, după client
+    const pool = [];
+    if (ceil) X.push({ k: 'ceil', h: ceil });
+    else pool.push({ k: 'high', h: L >= 4 ? 180 : 150, n: L >= 4 ? 1 + Math.floor(L / 6) : 1 + Math.floor(L / 3) }, { k: 'high', h: 150, n: 2 + Math.floor(L / 3) });
+    if (c.finale) X.push({ k: 'finale', n: Math.min(40, 8 + L * 3) }); else pool.push({ k: 'finale', n: Math.min(40, 6 + L * 2) });
+    if (c.quiet && Math.random() < c.quiet) X.push({ k: 'noloud' });
+    else if (c.loud && Math.random() < c.loud) X.push({ k: 'loud', n: 2 + Math.floor(L / 3) });
+    pool.push({ k: 'gap', s: L >= 5 ? 3 : L >= 2 ? 4 : 5 });
+    pool.push({ k: 'variety', n: Math.min(7, 3 + Math.floor(L / 2)) });
+    pool.push({ k: 'count', n: 8 + L * 3 });
+    pool.push({ k: 'opening', n: 3 + Math.floor(L / 3) });
+    pool.push({ k: 'wide', n: Math.min(10, 5 + Math.floor(L / 2)) });
+    if (L >= 2) pool.push({ k: 'fount', n: 2 + Math.floor(L / 4) });
+    if (L >= 3 && !ceil) pool.push({ k: 'climax', n: 2 + Math.floor(L / 4) });
+    shuffle(pool);
+    const extra = Math.min(4, 1 + Math.floor(L / 2));
+    const seen = new Set(X.map(e => e.k));
+    for (const e of pool) { if (X.length >= 4 + extra) break; if (seen.has(e.k)) continue; seen.add(e.k); X.push(e); }
+    const order = ['dur', 'color', 'shape', 'high', 'ceil', 'climax', 'count', 'variety', 'opening', 'gap', 'wide', 'fount', 'loud', 'noloud', 'finale'];
+    X.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
+    const sol = autoPlan(X);
+    const ev = evaluate(X, sol.plan);
+    if (ev.total < 0.97) continue;
+    const fee = r50(sol.cost * 1.6 + 250 + 60 * L);
+    return { name: c.n, who: c.who, av: c.av, say: c.say, X, fee, cost: sol.cost, avans: 0, L };
+  }
+  return genClient(Math.max(1, L - 1));
+}
+
+function expText(e) {
+  switch (e.k) {
+    case 'dur': return { i: '⏱', t: `Spectacolul să țină între <b>${e.a}</b> și <b>${e.b}</b> secunde` };
+    case 'color': return { i: `<i class="cd" style="display:inline-block;width:15px;height:15px;border-radius:50%;${dot(e.c)};box-shadow:0 0 8px ${COL[e.c].hex}"></i>`, t: `Cel puțin <b>${e.n}</b> bombe <b>${COL[e.c].n}</b>` };
+    case 'shape': return { i: SHAPE[e.s].icon, t: e.n === 1 ? `Măcar o <b>${SHAPE[e.s].n}</b> pe cer` : `Măcar <b>${e.n} ${SHAPE[e.s].pl}</b>` };
+    case 'high': return { i: '🗼', t: `Cel puțin <b>${e.n}</b> explozii la <b>${e.h} m</b> sau mai sus` };
+    case 'ceil': return { i: '✈️', t: `Nimic peste <b>${e.h} m</b> (e zonă de zbor)` };
+    case 'climax': return { i: '📈', t: `Crescendo: <b>${e.n}</b> bombe mari (150 m+), toate în a doua jumătate` };
+    case 'count': return { i: '🔢', t: `Cel puțin <b>${e.n}</b> bombe (fără baterii și fântâni)` };
+    case 'variety': return { i: '🌈', t: `Cel puțin <b>${e.n}</b> culori diferite la bombe` };
+    case 'opening': return { i: '🚀', t: `Început tare: <b>${e.n}</b> explozii în primele 6 secunde` };
+    case 'gap': return { i: '⏸', t: `Fără pauze mai lungi de <b>${e.s} s</b> cu cerul gol` };
+    case 'wide': return { i: '↔️', t: `Pe toată lățimea: folosește cel puțin <b>${e.n}</b> rampe diferite` };
+    case 'fount': return { i: '⛲', t: `Pentru copii: cel puțin <b>${e.n}</b> fântâni` };
+    case 'loud': return { i: '💥', t: `Să se audă: cel puțin <b>${e.n}</b> saluturi (bubuituri)` };
+    case 'noloud': return { i: '🤫', t: `<b>Fără</b> saluturi (bubuituri)` };
+    case 'finale': return { i: '🎇', t: `Final grandios: cel puțin <b>${e.n}</b> explozii în ultimele 5 secunde` };
+  }
+}
+
+// ================= simulare (exact ce se va întâmpla în spectacol) =================
+function simulate(plan) {
+  const ev = [], cover = [];
+  let first = Infinity, last = 0, nFount = 0;
+  const slots = new Set();
+  for (const q of plan) {
+    const ty = TY[q.ty];
+    slots.add(q.slot);
+    first = Math.min(first, q.t);
+    if (ty.kind === 'fountain') { nFount++; cover.push([q.t, q.t + ty.dur]); last = Math.max(last, q.t + ty.dur); continue; }
+    if (ty.kind === 'cake') {
+      for (let i = 0; i < ty.shots; i++) {
+        const bt = q.t + i * ty.dur / ty.shots + rise(ty.h);
+        ev.push({ t: bt, h: ty.h, small: true });
+        cover.push([bt, bt + SHAPE.mic.dur]); last = Math.max(last, bt + SHAPE.mic.dur);
+      }
+      continue;
+    }
+    const bt = q.t + rise(ty.h), end = bt + SHAPE[ty.shape].dur;
+    ev.push({ t: bt, h: ty.h, shell: true, shape: ty.shape, c: q.c, loud: !!ty.loud });
+    cover.push([bt, end]); last = Math.max(last, end);
+  }
+  if (!plan.length) first = 0;
+  cover.sort((a, b) => a[0] - b[0]);
+  let maxGap = 0, gapAt = 0;
+  if (cover.length) {
+    let reach = cover[0][1];
+    for (const [a, b] of cover) { if (a - reach > maxGap) { maxGap = a - reach; gapAt = reach; } reach = Math.max(reach, b); }
+  }
+  ev.sort((a, b) => a.t - b.t);
+  return { ev, first, last, span: plan.length ? last - first : 0, maxGap, gapAt, slots: slots.size, nFount, cover };
+}
+
+function evalOne(e, sim) {
+  const shells = sim.ev.filter(x => x.shell);
+  const ratio = (got, need) => ({ got, need, s: Math.min(1, got / need), lbl: `${got}/${need}` });
+  switch (e.k) {
+    case 'dur': {
+      const d = sim.span; let s = 1;
+      if (!d) s = 0; else if (d < e.a) s = Math.max(0, 1 - (e.a - d) / (e.a * 0.6)); else if (d > e.b) s = Math.max(0, 1 - (d - e.b) / (e.b * 0.6));
+      return { s, lbl: d ? d.toFixed(0) + ' s' : '–' };
+    }
+    case 'color': return ratio(shells.filter(x => x.c === e.c).length, e.n);
+    case 'shape': return ratio(shells.filter(x => x.shape === e.s).length, e.n);
+    case 'high': return ratio(shells.filter(x => x.h >= e.h).length, e.n);
+    case 'count': return ratio(shells.length, e.n);
+    case 'variety': return ratio(new Set(shells.map(x => x.c)).size, e.n);
+    case 'opening': return ratio(sim.ev.filter(x => x.t - sim.first <= 6).length, e.n);
+    case 'wide': return ratio(sim.slots, e.n);
+    case 'fount': return ratio(sim.nFount, e.n);
+    case 'loud': return ratio(shells.filter(x => x.loud).length, e.n);
+    case 'noloud': {
+      const bad = shells.filter(x => x.loud).length;
+      return { s: shells.length ? Math.max(0, 1 - bad * 0.5) : 0, lbl: bad ? bad + ' 💥' : (shells.length ? 'ok' : '–') };
+    }
+    case 'ceil': {
+      const bad = shells.filter(x => x.h > e.h).length;
+      return { s: shells.length ? 1 - bad / shells.length : 0, lbl: bad ? bad + ' prea sus' : (shells.length ? 'ok' : '–') };
+    }
+    case 'gap': {
+      if (!sim.ev.length && !sim.nFount) return { s: 0, lbl: '–' };
+      const g = sim.maxGap;
+      return { s: g <= e.s ? 1 : Math.max(0, 1 - (g - e.s) / (e.s * 2)), lbl: g <= e.s ? 'max ' + g.toFixed(1) + ' s' : g.toFixed(1) + ' s' };
+    }
+    case 'finale': {
+      if (!sim.ev.length) return ratio(0, e.n);
+      const lastT = sim.ev[sim.ev.length - 1].t;
+      return ratio(sim.ev.filter(x => x.t >= lastT - 5).length, e.n);
+    }
+    case 'climax': {
+      const half = sim.first + sim.span / 2;
+      const hi = shells.filter(x => x.h >= 150);
+      const good = hi.filter(x => x.t >= half).length, bad = hi.length - good;
+      return { s: Math.min(1, good / e.n) * (hi.length ? good / hi.length : 0), lbl: `${good}/${e.n}` + (bad ? ` (${bad} prea devreme)` : '') };
+    }
+  }
+}
+function evaluate(X, plan) {
+  const sim = simulate(plan);
+  const res = X.map(e => evalOne(e, sim));
+  const total = res.reduce((a, r) => a + r.s, 0) / Math.max(1, res.length);
+  return { sim, res, total };
+}
+
+// Un plan care îndeplinește toate cerințele: folosit ca să calculăm onorariul corect (și pentru teste).
+function autoPlan(X) {
+  const items = [];
+  const need = {}; X.filter(e => e.k === 'color').forEach(e => need[e.c] = (need[e.c] || 0) + e.n);
+  const pref = Object.keys(need);
+  const ceilE = X.find(e => e.k === 'ceil'), ceil = ceilE ? ceilE.h : 999;
+  const loudOk = !X.some(e => e.k === 'noloud');
+  const colFor = ty => { const cs = TY[ty].colors; return pref.find(c => cs.includes(c) && need[c] > 0) || pref.find(c => cs.includes(c)) || cs[0]; };
+  const add = (ty, c) => { c = c || colFor(ty); items.push({ ty, c }); if (need[c] > 0) need[c]--; };
+  const cheapest = f => TYPES.filter(t => !t.kind && t.h <= ceil && f(t)).sort((a, b) => a.price - b.price)[0];
+  const shells = () => items.filter(i => !TY[i.ty].kind);
+  for (const e of X) if (e.k === 'shape') { const t = cheapest(t => t.shape === e.s); for (let i = 0; i < e.n; i++) add(t.id); }
+  for (const e of X) if (e.k === 'high' || e.k === 'climax') {
+    const h = e.h || 150, have = shells().filter(i => TY[i.ty].h >= h).length;
+    for (let i = have; i < e.n; i++) add(cheapest(t => t.h >= h).id);
+  }
+  for (const e of X) if (e.k === 'loud') for (let i = 0; i < e.n; i++) add('salut', 'argintiu');
+  for (const c of pref) while (need[c] > 0) add('bujor75', c);
+  for (const e of X) if (e.k === 'variety') {
+    const have = new Set(shells().map(i => i.c));
+    for (const c of PAL) { if (have.size >= e.n) break; if (!have.has(c) && TY.bujor75.colors.includes(c)) { add('bujor75', c); have.add(c); } }
+  }
+  let ci = 0;
+  const filler = () => add('bujor75', pref.length ? pref[ci++ % pref.length] : ALLC[ci++ % ALLC.length]);
+  for (const e of X) if (e.k === 'count') while (shells().length < e.n) filler();
+  for (const e of X) if (e.k === 'opening') while (shells().length < e.n) filler();
+  for (const e of X) if (e.k === 'fount') for (let i = 0; i < e.n; i++) add('fantana', 'auriu');
+  const fin = X.find(e => e.k === 'finale');
+  if (fin) add(fin.n <= 10 ? 'bat25' : 'bat100', 'mix');
+  if (!shells().length) filler();
+
+  const dur = X.find(e => e.k === 'dur') || { a: 30, b: 50 };
+  const gapE = X.find(e => e.k === 'gap'), gapMax = gapE ? gapE.s : 99;
+  const open = X.find(e => e.k === 'opening');
+  const wideN = (X.find(e => e.k === 'wide') || { n: 5 }).n;
+  const build = () => {
+    const D = (dur.a + dur.b) / 2;
+    const plan = []; let slot = 0;
+    const put = (it, t) => plan.push({ id: 0, ty: it.ty, c: it.c, slot: (slot++ * 3) % SLOTS, t: Math.max(0, Math.round(t * 10) / 10) });
+    const sh = shells().slice().sort((a, b) => TY[a.ty].h - TY[b.ty].h);
+    const cake = items.find(i => TY[i.ty].kind === 'cake');
+    const founts = items.filter(i => TY[i.ty].kind === 'fountain');
+    let endShells = D - 3;
+    if (cake) { const ct = TY[cake.ty]; const t0 = D - (ct.dur + rise(ct.h) + 2); put(cake, t0); endShells = t0 + 2; }
+    founts.forEach((f, i) => put(f, i * 10));
+    const nOpen = open ? open.n : 0;
+    // primele bombe: imediat; restul: întinse pe toată durata (cele mari spre final)
+    const lowFirst = sh.slice();
+    const opening = lowFirst.splice(0, nOpen);
+    opening.forEach((it, i) => put(it, i * 0.4));
+    const t0 = nOpen ? 4 : 0;
+    const n = lowFirst.length;
+    lowFirst.forEach((it, i) => {
+      const tb = t0 + (endShells - t0) * (n === 1 ? 1 : i / (n - 1));
+      put(it, tb - rise(TY[it.ty].h));
+    });
+    return plan;
+  };
+  let plan = build();
+  for (let k = 0; k < 40; k++) {
+    const sim = simulate(plan);
+    if (sim.maxGap <= gapMax - 0.2 && sim.span >= dur.a) break;
+    filler(); plan = build();
+  }
+  // ne asigurăm că se folosesc destule rampe
+  plan.forEach((q, i) => q.slot = (i * 3 + Math.floor(i / SLOTS)) % SLOTS);
+  if (new Set(plan.map(q => q.slot)).size < wideN) plan.forEach((q, i) => q.slot = i % SLOTS);
+  const cost = items.reduce((a, i) => a + TY[i.ty].price, 0);
+  return { items, plan, cost };
+}
+
+// ================= randare 3D =================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x070a14, 0.00055);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 6000);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.3, 0.6, 0.3);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// cer
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { uFlash: { value: new THREE.Color(0, 0, 0) } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+  fragmentShader: `varying vec3 vP; uniform vec3 uFlash;
+    void main(){ float h = clamp(vP.y, -0.1, 1.0);
+      vec3 top = vec3(0.004, 0.007, 0.022), hor = vec3(0.035, 0.035, 0.06);
+      vec3 c = mix(hor, top, pow(clamp(h*3.0,0.,1.), 0.6));
+      c += vec3(0.07, 0.035, 0.01) * exp(-max(h,0.)*18.) * smoothstep(0.2, -0.6, vP.z);
+      c += uFlash * (0.25 + 0.75*exp(-max(h,0.)*4.));
+      gl_FragColor = vec4(c, 1.); }`
+}));
+scene.add(sky);
+{ // stele
+  const n = 1800, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * Math.PI * 2, v = Math.acos(rr(0.04, 1));
+    p.set([Math.sin(v) * Math.cos(u) * 3500, Math.cos(v) * 3500, Math.sin(v) * Math.sin(u) * 3500], i * 3);
+    const b = Math.pow(Math.random(), 3) * 0.22 + 0.04; c.set([b, b, b * rr(1, 1.25)], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false })));
+}
+
+const hemi = new THREE.HemisphereLight(0x2a3a66, 0x0a0c10, 0.35);
+scene.add(hemi);
+const moon = new THREE.DirectionalLight(0x8ea4d8, 0.18); moon.position.set(-300, 400, 200); scene.add(moon);
+
+// teren: malul nostru (public), lacul, malul cu rampele, orașul în spate
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x1b2418, roughness: 1 });
+const g1 = new THREE.Mesh(new THREE.PlaneGeometry(2400, 500), new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 1 })); g1.rotation.x = -Math.PI / 2; g1.position.set(0, QY, AUD_Z - 2 + 250); scene.add(g1);
+const g2 = new THREE.Mesh(new THREE.PlaneGeometry(2400, 900), groundMat); g2.rotation.x = -Math.PI / 2; g2.position.set(0, 0.2, 40 - 450); scene.add(g2);
+const water = new Reflector(new THREE.PlaneGeometry(2400, AUD_Z - 40), { color: 0x6f7a8c, textureWidth: Math.min(1024, innerWidth), textureHeight: Math.min(1024, innerHeight) });
+water.rotation.x = -Math.PI / 2; water.position.set(0, 0, (AUD_Z - 2 + 40) / 2); scene.add(water);
+// mal + debarcader
+const shore = new THREE.Mesh(new THREE.BoxGeometry(2400, QY + 1, 3), new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 1 })); shore.position.set(0, (QY + 1) / 2 - 0.5, AUD_Z - 3.5); scene.add(shore);
+{ // balustrada falezei
+  const rm = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .6, metalness: .5 });
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(2400, 0.08, 0.08), rm); rail.position.set(0, QY + 1.05, AUD_Z - 2.2); scene.add(rail);
+  const pg = new THREE.CylinderGeometry(0.04, 0.04, 1.05, 6), N = 200, inst = new THREE.InstancedMesh(pg, rm, N), m = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) { m.makeTranslation(-300 + i * 3, QY + 0.52, AUD_Z - 2.2); inst.setMatrixAt(i, m); }
+  scene.add(inst);
+}
+{ // copaci pe ambele maluri
+  const tg = new THREE.ConeGeometry(1, 1, 7); tg.translate(0, 0.5, 0);
+  const tm = new THREE.MeshStandardMaterial({ color: 0x0d1a10, roughness: 1 });
+  const N = 260, inst = new THREE.InstancedMesh(tg, tm, N), m = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) {
+    const far = i < 200;
+    let x = rr(-900, 900), z = far ? rr(-120, 10) : rr(AUD_Z + 45, AUD_Z + 160);
+    if (far && Math.abs(x) < 110 && z > -60) x += Math.sign(x || 1) * 130;
+    if (!far && Math.abs(x) < 70) x += Math.sign(x || 1) * 90;
+    const h = rr(9, 22), w = h * rr(0.28, 0.4);
+    m.compose(new THREE.Vector3(x, far ? 0 : QY, z), new THREE.Quaternion(), new THREE.Vector3(w, h, w)); inst.setMatrixAt(i, m);
+  }
+  scene.add(inst);
+}
+{ // orașul de pe celălalt mal, cu ferestre aprinse
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#05060a'; x.fillRect(0, 0, 64, 128);
+  for (let r = 0; r < 32; r++) for (let c = 0; c < 8; c++) if (Math.random() < 0.3) { x.fillStyle = pick(['#ffcf7a', '#ffe2a8', '#bcd4ff', '#ffb35a']); x.globalAlpha = rr(0.4, 1); x.fillRect(c * 8 + 2, r * 4 + 1, 4, 2); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const bm = new THREE.MeshBasicMaterial({ map: tex, color: 0x9a9a9a });
+  const bg = new THREE.BoxGeometry(1, 1, 1); bg.translate(0, 0.5, 0);
+  const N = 120, inst = new THREE.InstancedMesh(bg, bm, N), m = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) {
+    const h = Math.random() < 0.15 ? rr(50, 95) : rr(12, 40);
+    m.compose(new THREE.Vector3(rr(-1100, 1100), 0, rr(-750, -480)), new THREE.Quaternion(), new THREE.Vector3(rr(18, 40), h, rr(18, 30))); inst.setMatrixAt(i, m);
+  }
+  scene.add(inst);
+  // dealuri
+  const hm = new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 1 });
+  for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), hm); s.scale.set(rr(250, 450), rr(50, 110), 120); s.position.set(-1500 + i * 380, 0, rr(-1000, -900)); scene.add(s); }
+}
+
+// rampele de lansare (cutii cu tuburi) și numerele lor
+const rackGroup = new THREE.Group(); scene.add(rackGroup);
+const rackMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: .9 });
+const tubeMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: .6, metalness: .3 });
+const tubeGeo = new THREE.CylinderGeometry(0.22, 0.22, 1.1, 10);
+const slotTubes = [], rackLabels = [];
+for (let i = 0; i < SLOTS; i++) {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(5, 0.8, 2.4), rackMat); r.position.set(slotX(i), 0.6, 0); rackGroup.add(r);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  x.fillStyle = 'rgba(255,207,58,.95)'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill();
+  x.fillStyle = '#1a1206'; x.font = 'bold 34px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, fog: false, color: 0x8a8a8a }));
+  sp.scale.set(5, 5, 1); sp.position.set(slotX(i), 7, 0); sp.renderOrder = 5; rackGroup.add(sp); rackLabels.push(sp);
+  const tg = new THREE.Group(); tg.position.set(slotX(i), 1, 0); rackGroup.add(tg); slotTubes.push(tg);
+}
+const rackLight = new THREE.PointLight(0xffc070, 0, 160, 1.2); rackLight.position.set(0, 18, 25); scene.add(rackLight);
+
+// publicul: siluete care se luminează la fiecare explozie, câteva telefoane ridicate
+{
+  const N = 170;
+  const bodyG = new THREE.CapsuleGeometry(0.24, 0.9, 3, 8); bodyG.translate(0, 0.75, 0);
+  const headG = new THREE.SphereGeometry(0.13, 10, 8);
+  const pm = new THREE.MeshStandardMaterial({ color: 0x3a3a46, roughness: 0.95 });
+  const bodies = new THREE.InstancedMesh(bodyG, pm, N), heads = new THREE.InstancedMesh(headG, pm, N);
+  const phones = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.16), new THREE.MeshBasicMaterial({ color: 0x4a5a78 }), 24);
+  const m = new THREE.Matrix4(); let k = 0;
+  for (let i = 0; i < N; i++) {
+    let x, z;
+    do { x = rr(-60, 60); z = rr(AUD_Z - 1, AUD_Z + 35); } while (Math.abs(x) < 1.4 && z > AUD_Z + 11 && z < AUD_Z + 18);
+    const s = rr(0.82, 1.08);
+    m.compose(new THREE.Vector3(x, QY, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); bodies.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(x + rr(-.03, .03), QY + 1.62 * s, z), new THREE.Quaternion(), new THREE.Vector3(1, 1.1, 1)); heads.setMatrixAt(i, m);
+    if (k < 24 && Math.random() < 0.18 && z < AUD_Z + 10) {
+      m.compose(new THREE.Vector3(x + rr(-.2, .2), QY + 1.95 * s, z - 0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, 0, 0)), new THREE.Vector3(1, 1, 1)); phones.setMatrixAt(k++, m);
+    }
+  }
+  phones.count = k;
+  scene.add(bodies, heads, phones);
+}
+
+// ---------- particule ----------
+const MAXP = 90000;
+const pPos = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pTc = new Float32Array(MAXP * 3);
+const pOut = new Float32Array(MAXP * 3), pSz = new Float32Array(MAXP), pSzOut = new Float32Array(MAXP);
+const pLife = new Float32Array(MAXP), pMax = new Float32Array(MAXP), pDrag = new Float32Array(MAXP), pEmit = new Float32Array(MAXP), pAcc = new Float32Array(MAXP);
+const pSplit = new Float32Array(MAXP), pGrav = new Float32Array(MAXP), pTl = new Float32Array(MAXP);
+const pFl = new Uint8Array(MAXP);
+const F_FLICK = 1, F_TRAIL = 2, F_HOT = 4, F_SPARK = 8;
+let PN = 0;
+const pGeo = new THREE.BufferGeometry();
+const aPos = new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage);
+const aCol = new THREE.BufferAttribute(pOut, 3).setUsage(THREE.DynamicDrawUsage);
+const aSz = new THREE.BufferAttribute(pSzOut, 1).setUsage(THREE.DynamicDrawUsage);
+pGeo.setAttribute('position', aPos); pGeo.setAttribute('c', aCol); pGeo.setAttribute('s', aSz);
+pGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 100, 0), 5000);
+const pMat = new THREE.ShaderMaterial({
+  uniforms: { uScale: { value: 600 } },
+  vertexShader: `attribute float s; attribute vec3 c; varying vec3 vC; uniform float uScale;
+    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); float ps = s * uScale / -mv.z;
+      vC = c; if (ps < 1.6) { vC *= (ps*ps)/(1.6*1.6) + 0.15; ps = 1.6; }
+      gl_PointSize = min(ps, 90.); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vC;
+    void main(){ vec2 d = gl_PointCoord - .5; float r2 = dot(d,d)*4.; if (r2 > 1.) discard;
+      float a = exp(-r2*3.5) * 0.7 + exp(-r2*22.) * 1.3; gl_FragColor = vec4(vC * a, 1.); }`,
+  blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false
+});
+const points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
+
+function spawn(x, y, z, vx, vy, vz, r, g, b, life, size, drag, emit, flags, tr, tg, tb, tl, grav, split) {
+  if (PN >= MAXP) return -1;
+  const i = PN++, i3 = i * 3;
+  pPos[i3] = x; pPos[i3 + 1] = y; pPos[i3 + 2] = z;
+  pVel[i3] = vx; pVel[i3 + 1] = vy; pVel[i3 + 2] = vz;
+  pCol[i3] = r; pCol[i3 + 1] = g; pCol[i3 + 2] = b;
+  pTc[i3] = tr ?? r; pTc[i3 + 1] = tg ?? g; pTc[i3 + 2] = tb ?? b;
+  pLife[i] = pMax[i] = life; pSz[i] = size; pDrag[i] = drag; pEmit[i] = emit || 0; pAcc[i] = Math.random();
+  pFl[i] = flags || 0; pTl[i] = tl || 0.7; pGrav[i] = grav ?? 1; pSplit[i] = split || 0;
+  return i;
+}
+function kill(i) {
+  const j = --PN; if (i === j) return;
+  const i3 = i * 3, j3 = j * 3;
+  for (let k = 0; k < 3; k++) { pPos[i3 + k] = pPos[j3 + k]; pVel[i3 + k] = pVel[j3 + k]; pCol[i3 + k] = pCol[j3 + k]; pTc[i3 + k] = pTc[j3 + k]; }
+  pLife[i] = pLife[j]; pMax[i] = pMax[j]; pSz[i] = pSz[j]; pDrag[i] = pDrag[j]; pEmit[i] = pEmit[j]; pAcc[i] = pAcc[j];
+  pFl[i] = pFl[j]; pTl[i] = pTl[j]; pGrav[i] = pGrav[j]; pSplit[i] = pSplit[j];
+}
+function updateParticles(dt) {
+  for (let i = 0; i < PN; i++) {
+    const i3 = i * 3;
+    pLife[i] -= dt;
+    if (pLife[i] <= 0) { kill(i); i--; continue; }
+    // crossette: steaua se rupe în 4
+    if (pSplit[i] > 0) {
+      pSplit[i] -= dt;
+      if (pSplit[i] <= 0) {
+        const vx = pVel[i3], vy = pVel[i3 + 1], vz = pVel[i3 + 2];
+        const sp = Math.hypot(vx, vy, vz) + 0.001;
+        const ax = new THREE.Vector3(vx / sp, vy / sp, vz / sp);
+        const u = new THREE.Vector3(0, 1, 0).cross(ax); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize();
+        const w = ax.clone().cross(u);
+        const v0 = 22;
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2, dx = u.x * Math.cos(a) + w.x * Math.sin(a), dy = u.y * Math.cos(a) + w.y * Math.sin(a), dz = u.z * Math.cos(a) + w.z * Math.sin(a);
+          spawn(pPos[i3], pPos[i3 + 1], pPos[i3 + 2], vx * .3 + dx * v0, vy * .3 + dy * v0, vz * .3 + dz * v0, pCol[i3], pCol[i3 + 1], pCol[i3 + 2], rr(1.1, 1.5), 1.6, 1.8, 30, F_HOT, pTc[i3], pTc[i3 + 1], pTc[i3 + 2], 0.5, 1);
+        }
+        kill(i); i--; continue;
+      }
+    }
+    const f = Math.exp(-pDrag[i] * dt);
+    pVel[i3] = pVel[i3] * f + WIND * (1 - f) * 0.4; pVel[i3 + 1] = pVel[i3 + 1] * f - G * pGrav[i] * dt; pVel[i3 + 2] *= f;
+    pPos[i3] += pVel[i3] * dt; pPos[i3 + 1] += pVel[i3 + 1] * dt; pPos[i3 + 2] += pVel[i3 + 2] * dt;
+    if (pPos[i3 + 1] < 0.3) { pPos[i3 + 1] = 0.3; pVel[i3 + 1] *= -0.2; }
+    const a = pLife[i] / pMax[i], age = pMax[i] - pLife[i];
+    const fl = pFl[i];
+    // dâre: fiecare stea lasă în urmă scântei care se sting
+    if (pEmit[i] > 0) {
+      pAcc[i] += pEmit[i] * dt * Math.min(1, a * 3);
+      while (pAcc[i] >= 1) {
+        pAcc[i] -= 1;
+        spawn(pPos[i3] + rr(-.15, .15), pPos[i3 + 1] + rr(-.15, .15), pPos[i3 + 2] + rr(-.15, .15), pVel[i3] * 0.08 + rr(-.6, .6), pVel[i3 + 1] * 0.08 + rr(-.6, .6), pVel[i3 + 2] * 0.08 + rr(-.6, .6),
+          pTc[i3], pTc[i3 + 1], pTc[i3 + 2], pTl[i] * rr(0.6, 1.2), pSz[i] * 0.55, 1.2, 0, F_TRAIL | (fl & F_FLICK), 0, 0, 0, 0, 0.25);
+      }
+    }
+    let br, r = pCol[i3], g = pCol[i3 + 1], b = pCol[i3 + 2];
+    if (fl & F_TRAIL) {
+      br = Math.pow(a, 1.6) * 0.75;
+      // se răcește spre portocaliu
+      const k = 1 - a; r = r * (1 - k * 0.2) + 1.0 * k * 0.2; g = g * (1 - k * 0.5) + 0.35 * k * 0.5; b *= (1 - k * 0.8);
+      if (fl & F_FLICK && Math.random() < 0.35) br *= 2.5;
+    } else {
+      br = a < 0.25 ? a / 0.25 : 1;
+      br *= 1.6;
+      if (fl & F_HOT && age < 0.14) { const h = 1 - age / 0.14; r += h * 1.2; g += h * 1.2; b += h * 1.2; br *= 1 + h * 1.6; }
+      if (fl & F_FLICK) br *= Math.random() < 0.45 ? 0.05 : 2.2;
+      if (fl & F_SPARK) br *= 0.8 + Math.random() * 0.6;
+    }
+    pOut[i3] = r * br; pOut[i3 + 1] = g * br; pOut[i3 + 2] = b * br;
+    pSzOut[i] = pSz[i] * (fl & F_TRAIL ? 0.6 + a * 0.4 : 1);
+  }
+  pGeo.setDrawRange(0, PN);
+  aPos.needsUpdate = aCol.needsUpdate = aSz.needsUpdate = true;
+}
+
+// ---------- fum luminat de explozii ----------
+const smokeTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  for (let k = 0; k < 14; k++) {
+    const cx = rr(34, 94), cy = rr(34, 94), rad = rr(22, 40);
+    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rad); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  }
+  return new THREE.CanvasTexture(cv);
+})();
+const smokes = [];
+for (let i = 0; i < 46; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0, fog: false }));
+  s.visible = false; s.userData = { life: 0, max: 1, c: new THREE.Color(), glow: 0, size: 10, grow: 5 }; scene.add(s); smokes.push(s);
+}
+let smokeI = 0;
+function addSmoke(p, col, size, life) {
+  const s = smokes[smokeI++ % smokes.length];
+  s.position.copy(p); s.visible = true;
+  Object.assign(s.userData, { life, max: life, glow: 1, size, grow: size * 0.12 });
+  s.userData.c.setRGB(col[0], col[1], col[2]);
+  s.material.rotation = Math.random() * 6;
+}
+// ---------- lumini de la explozii ----------
+const flashes = [];
+for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffffff, 0, 1100, 0); l.userData = { v: 0, k: 6 }; scene.add(l); flashes.push(l); }
+let flashI = 0;
+const skyFlash = new THREE.Color();
+function flash(p, col, power, k = 5) {
+  const l = flashes[flashI++ % flashes.length];
+  l.position.copy(p); l.color.setRGB(col[0] * .6 + .4, col[1] * .6 + .4, col[2] * .6 + .4); l.userData.v = power; l.userData.k = k;
+}
+function updateFx(dt) {
+  skyFlash.setRGB(0, 0, 0);
+  let tot = 0;
+  for (const l of flashes) {
+    l.userData.v *= Math.exp(-l.userData.k * dt); l.intensity = l.userData.v;
+    skyFlash.r += l.color.r * l.intensity * 0.012; skyFlash.g += l.color.g * l.intensity * 0.012; skyFlash.b += l.color.b * l.intensity * 0.012; tot += l.intensity;
+  }
+  sky.material.uniforms.uFlash.value.copy(skyFlash);
+  hemi.intensity = 0.35 + Math.min(0.6, tot * 0.03);
+  for (const s of smokes) {
+    const u = s.userData; if (!s.visible) continue;
+    u.life -= dt; if (u.life <= 0) { s.visible = false; continue; }
+    u.glow *= Math.exp(-2.2 * dt);
+    u.size += u.grow * dt; s.scale.set(u.size, u.size, 1);
+    s.position.x += WIND * dt; s.position.y += 0.4 * dt;
+    // fumul e luminat de exploziile apropiate
+    let lr = 0, lg = 0, lb = 0;
+    for (const l of flashes) { if (l.intensity < 0.05) continue; const d = l.position.distanceTo(s.position); const w = l.intensity * 40 / (40 + d); lr += l.color.r * w; lg += l.color.g * w; lb += l.color.b * w; }
+    const base = 0.05;
+    s.material.color.setRGB(base + u.c.r * u.glow * 1.4 + lr * 0.12, base + u.c.g * u.glow * 1.4 + lg * 0.12, base * 1.2 + u.c.b * u.glow * 1.4 + lb * 0.12);
+    const a = u.life / u.max;
+    s.material.opacity = Math.min(1, (1 - a) * 8) * a * 0.55;
+  }
+}
+
+// ================= sunet =================
+let AC = null, master = null, noiseBuf = null;
+function audio() {
+  if (AC) return AC;
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = S.sound ? 0.9 : 0; master.connect(comp);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { AC = null; }
+  return AC;
+}
+function noise(t, dur, f0, f1, gain, type = 'lowpass', q = 0.7, attack = 0.005) {
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rr(0.8, 1.2);
+  const fl = AC.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(master); src.start(t, rr(0, 1.5)); src.stop(t + dur + 0.05);
+}
+function thump(t, f, dur, gain) {
+  const o = AC.createOscillator(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+const camPos = () => camera.position;
+const delayOf = p => p.distanceTo(camPos()) / 343;       // sunetul vine cu întârziere, ca în realitate
+function sBoom(p, size, loud) {
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime + delayOf(p), d = p.distanceTo(camPos()), v = clamp(260 / d, 0.25, 1.3) * (0.55 + size * 0.45);
+  noise(t, 1.2 + size * 1.2, loud ? 2500 : 1400, 90, v * (loud ? 1.4 : 0.9));
+  thump(t, loud ? 70 : 55, 0.9 + size * 0.5, v * (loud ? 1.2 : 0.8));
+  noise(t + 0.35 + rr(0, .3), 1.6 + size, 500, 80, v * 0.25);      // ecoul de la clădiri
+  if (loud) noise(t, 0.25, 6000, 1500, v * 0.8, 'highpass', 0.5);
+}
+function sLaunch(p) {
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime + delayOf(p), v = clamp(200 / p.distanceTo(camPos()), 0.15, 1);
+  thump(t, 110, 0.25, v * 0.5); noise(t, 0.35, 900, 200, v * 0.35);
+}
+function sCrackle(p, dur, n) {
+  if (!AC || !S.sound) return;
+  const t0 = AC.currentTime + delayOf(p) + 0.3, v = clamp(220 / p.distanceTo(camPos()), 0.15, 1) * 0.35;
+  for (let i = 0; i < n; i++) noise(t0 + Math.random() * dur, 0.03, 5000, 2500, v * rr(0.3, 1), 'highpass', 0.7, 0.002);
+}
+function sCrowd(kind) {
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime + 0.25;
+  if (kind === 'ooh') { noise(t, 1.6, 520, 380, 0.22, 'bandpass', 3, 0.35); noise(t, 1.6, 900, 700, 0.12, 'bandpass', 4, 0.4); }
+  else { for (let i = 0; i < 6; i++) noise(t + i * 0.25, 2.5, 2200, 1400, 0.16, 'bandpass', 1.2, 0.3); for (let i = 0; i < 40; i++) noise(t + Math.random() * 3, 0.05, 3000, 2000, 0.12, 'bandpass', 2, 0.003); }
+}
+
+// ================= artificiile propriu-zise =================
+const shells = [], fountains = [];
+let simT = 0;
+const V = new THREE.Vector3();
+function tint(c, j = 0.08) { return [clamp(c[0] + rr(-j, j), 0, 1.2), clamp(c[1] + rr(-j, j), 0, 1.2), clamp(c[2] + rr(-j, j), 0, 1.2)]; }
+function camBasis() {
+  // planul formelor (inimă, inel, stea) e întors spre public
+  const yaw = rr(-0.25, 0.25);
+  return { ux: Math.cos(yaw), uz: -Math.sin(yaw) };
+}
+function launch(q, delayT = 0) {
+  const ty = TY[q.ty], x = slotX(q.slot);
+  const p = new THREE.Vector3(x + rr(-1, 1), 1.2, rr(-0.6, 0.6));
+  if (ty.kind === 'fountain') { fountains.push({ x: p.x, z: p.z, t0: simT, t1: simT + ty.dur, c: COL[q.c].rgb, acc: 0 }); return; }
+  if (ty.kind === 'cake') {
+    for (let i = 0; i < ty.shots; i++) {
+      const fan = ((i % 7) / 6 - 0.5) * 0.5;
+      shells.push({ at: simT + i * ty.dur / ty.shots, x: p.x, z: p.z, h: ty.h * rr(0.9, 1.05), tilt: fan, shape: 'mic', c: COL[pick(PAL)].rgb, cal: 50, small: true });
+    }
+    return;
+  }
+  shells.push({ at: simT, x: p.x, z: p.z, h: ty.h, tilt: rr(-0.03, 0.03), shape: ty.shape, c: COL[q.c].rgb, cal: ty.cal, loud: ty.loud });
+}
+function updateShells(dt) {
+  for (let i = shells.length - 1; i >= 0; i--) {
+    const s = shells[i];
+    if (simT < s.at) continue;
+    if (!s.live) {
+      s.live = true; s.t = 0; s.T = rise(s.h); s.vy = G * s.T; s.vx = s.tilt * s.vy * 0.5;
+      s.y = 1.2; s.pos = new THREE.Vector3(s.x, 1.2, s.z);
+      spawn(s.x, 1.5, s.z, 0, 3, 0, 1, .7, .3, 0.25, 3, 2, 0, F_HOT);
+      if (!s.small || Math.random() < 0.3) sLaunch(s.pos);
+      flash(s.pos, [1, .6, .3], s.small ? 1.2 : 3, 14);
+    }
+    s.t += dt;
+    const t = Math.min(s.t, s.T);
+    s.pos.set(s.x + s.vx * t, 1.2 + s.vy * t - 0.5 * G * t * t, s.z);
+    // dâra de urcare (scânteie aurie)
+    const n = s.small ? 1 : 3;
+    for (let k = 0; k < n; k++) spawn(s.pos.x + rr(-.2, .2), s.pos.y - rr(0, 1.5), s.pos.z, rr(-1, 1), rr(-4, -1), rr(-1, 1), 1, .55, .2, rr(0.3, 0.7), s.small ? 0.5 : 0.8, 2, 0, F_SPARK);
+    if (s.t >= s.T) { burst(s); shells.splice(i, 1); }
+  }
+  for (let i = fountains.length - 1; i >= 0; i--) {
+    const f = fountains[i];
+    if (simT > f.t1) { fountains.splice(i, 1); continue; }
+    f.acc += dt * 380;
+    while (f.acc >= 1) {
+      f.acc--;
+      const a = Math.random() * 6.283, r = rr(0, 2.6);
+      spawn(f.x, 1.3, f.z, Math.cos(a) * r, rr(13, 19), Math.sin(a) * r, f.c[0], f.c[1] * 0.95, f.c[2] * 0.85, rr(0.7, 1.4), rr(0.35, 0.6), 0.5, 0, F_SPARK | (Math.random() < .2 ? F_FLICK : 0));
+    }
+    const l = flashes[3]; if (l.userData.v < 0.8) { l.position.set(f.x, 6, f.z + 2); l.color.setRGB(1, .7, .35); l.userData.v = 0.8; l.userData.k = 1; }
+  }
+}
+function star(p, dir, v0, c, o) {
+  const tc = o.tc || c;
+  return spawn(p.x, p.y, p.z, dir.x * v0, dir.y * v0, dir.z * v0, c[0], c[1], c[2], o.life * rr(0.85, 1.1), o.size, o.drag, o.emit, (o.flags ?? F_HOT), tc[0], tc[1], tc[2], o.tl, o.grav ?? 1, o.split);
+}
+function burst(s) {
+  const p = s.pos.clone(), cal = s.cal, c = s.c;
+  const N = s.small ? 34 : calN[cal], R = s.small ? 15 : calR[cal];
+  const drag = 1.8, base = R * drag;
+  const big = !s.small;
+  const fib = (i, n) => { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V.set(Math.cos(a) * r, y, Math.sin(a) * r); };
+  const jitter = (v, j) => v.set(v.x + rr(-j, j), v.y + rr(-j, j), v.z + rr(-j, j)).normalize();
+  const shape = s.shape;
+  if (shape === 'bujor' || shape === 'mic') {
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.08), base * rr(0.92, 1.04), tint(c), { life: s.small ? 1.5 : rr(1.9, 2.5), size: s.small ? 1.4 : (cal >= 150 ? 2.6 : 2.0), drag, emit: s.small ? 8 : 16, tl: 0.32 });
+  } else if (shape === 'crizantema') {
+    const warm = [1, .7, .35];
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.07), base * rr(0.92, 1.04), tint(c), { life: rr(2.2, 2.9), size: 1.8, drag, emit: 45, tl: 0.8, tc: [(c[0] + warm[0]) / 2, (c[1] + warm[1]) / 2, (c[2] + warm[2]) / 2] });
+  } else if (shape === 'inel' || shape === 'inima' || shape === 'stea') {
+    const { ux, uz } = camBasis();
+    const roll = shape === 'inel' ? rr(-0.6, 0.6) : rr(-0.12, 0.12);
+    const raw = [];
+    const M = shape === 'inel' ? 90 : 120, K = 720;
+    for (let i = 0; i <= K; i++) {
+      let x, y;
+      const t = i / K * Math.PI * 2;
+      if (shape === 'inel') { x = Math.cos(t); y = Math.sin(t); }
+      else if (shape === 'inima') { x = Math.pow(Math.sin(t), 3); y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 + 0.15; }
+      else { // stea: 10 vârfuri alternate
+        const seg = i / M * 10, k = Math.floor(seg), f = seg - k;
+        const ang = k2 => Math.PI / 2 + k2 * Math.PI / 5, rad = k2 => (k2 % 2 ? 0.42 : 1);
+        const x0 = Math.cos(ang(k)) * rad(k), y0 = Math.sin(ang(k)) * rad(k), x1 = Math.cos(ang(k + 1)) * rad(k + 1), y1 = Math.sin(ang(k + 1)) * rad(k + 1);
+        x = x0 + (x1 - x0) * f; y = y0 + (y1 - y0) * f;
+      }
+      raw.push([x, y]);
+    }
+    // puncte la distanțe egale pe contur, ca forma să fie uniformă
+    const acc = [0]; for (let i = 1; i < raw.length; i++) acc.push(acc[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+    const L = acc[acc.length - 1], pts = [];
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    for (let i = 0, j = 0; i < M; i++) {
+      const d = i / M * L; while (acc[j + 1] < d) j++;
+      const [x, y] = raw[j], xr = x * cr - y * sr, yr = x * sr + y * cr;
+      pts.push(new THREE.Vector3(xr * ux, yr, xr * uz));
+    }
+    for (const d of pts) { const v = d.length(); star(p, d.clone().normalize(), base * v * rr(0.98, 1.02), tint(c, .04), { life: rr(2.0, 2.4), size: 2.1, drag, emit: 12, tl: 0.3 }); }
+    // câteva stele în mijloc (pistil)
+    for (let i = 0; i < 18; i++) star(p, jitter(fib(i, 18), 0.1), base * 0.22, [1, .85, .6], { life: 1.4, size: 0.9, drag, emit: 0 });
+  } else if (shape === 'salcie') {
+    const n = Math.floor(N * 0.65), gold = [1, .62, .22];
+    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.08), R * 2.7 * rr(0.9, 1.05), gold, { life: rr(4.8, 6.2), size: 1.7, drag: 2.7, emit: 34, tl: rr(1.8, 2.8), tc: [1, .55, .18], grav: 0.9, flags: F_HOT | F_SPARK });
+    sCrackle(p, 4, 30);
+  } else if (shape === 'palmier') {
+    const arms = ri(7, 9);
+    for (let i = 0; i < arms; i++) {
+      const a = i / arms * Math.PI * 2 + rr(-.2, .2), el = rr(0.15, 0.75);
+      const d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+      star(p, d, base * 1.05, tint(c), { life: rr(3.3, 3.9), size: 3.0, drag: 1.5, emit: 110, tl: rr(1.0, 1.5), tc: [(c[0] + 1) / 2, (c[1] + .6) / 2, (c[2] + .25) / 2], flags: F_HOT });
+      for (let k = 0; k < 6; k++) star(p, jitter(d.clone(), 0.12), base * rr(0.75, 1.0), [1, .62, .26], { life: rr(2.2, 3), size: 1.4, drag: 1.7, emit: 20, tl: 0.8 });
+    }
+    star(p, new THREE.Vector3(0, 1, 0), 3, [1, .9, .7], { life: 0.6, size: 6, drag: 2, emit: 0 });
+  } else if (shape === 'cruce') {
+    const n = 46;
+    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.1), base * 0.85, tint(c), { life: 3, size: 2.0, drag, emit: 26, tl: 0.5, split: rr(0.75, 0.95) });
+    sCrackle(p, 1.4, 14);
+  } else if (shape === 'sclipici') {
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.1), base * rr(0.9, 1.05), c, { life: rr(2.6, 3.4), size: 1.8, drag, emit: 14, tl: 0.9, flags: F_FLICK });
+    sCrackle(p, 3, 45);
+  } else if (shape === 'salut') {
+    star(p, new THREE.Vector3(0, 1, 0), 0, [1, 1, 1], { life: 0.12, size: 30, drag: 1, emit: 0, flags: 0 });
+    for (let i = 0; i < 70; i++) star(p, jitter(fib(i, 70), 0.3), rr(20, 70), [1, .95, .85], { life: rr(0.15, 0.35), size: 0.7, drag: 3, emit: 0, flags: F_SPARK });
+  }
+  // fulger, fum, sunet
+  if (shape !== 'salut') star(p, new THREE.Vector3(0, 1, 0), 0, [1, .95, .85], { life: 0.09, size: s.small ? 5 : 14, drag: 1, emit: 0, flags: 0 });
+  flash(p, shape === 'salut' ? [1, 1, 1] : c, s.small ? 2.5 : shape === 'salut' ? 14 : cal >= 150 ? 12 : 7, shape === 'salut' ? 9 : 4);
+  addSmoke(p, c, s.small ? 18 : R * 0.9, s.small ? 5 : 9);
+  sBoom(p, s.small ? 0.25 : cal / 150, s.loud);
+  if (S.mode === 'show' && big) crowdReact(p, cal, shape);
+}
+
+// ================= camera =================
+const cam = { th: 0.3, ph: 0.2, r: 125, target: new THREE.Vector3(0, 14, 0), yaw: 0, pitch: 0.3, fov: 62 };
+function placeCamera() {
+  if (S.mode === 'show' || S.view === 'public') {
+    camera.position.set(0, QY + 1.72, AUD_Z + 14);
+    const d = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
+    camera.lookAt(camera.position.clone().add(d));
+    if (camera.fov !== cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+  } else {
+    const p = cam.target.clone().add(new THREE.Vector3(Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), Math.cos(cam.th) * Math.cos(cam.ph)).multiplyScalar(cam.r));
+    camera.position.copy(p); camera.lookAt(cam.target);
+    if (camera.fov !== 55) { camera.fov = 55; camera.updateProjectionMatrix(); }
+  }
+  pMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+}
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { audio(); drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+  if (S.mode === 'show' || S.view === 'public') { cam.yaw = clamp(cam.yaw - dx * 0.0035, -1.2, 1.2); cam.pitch = clamp(cam.pitch + dy * 0.0035, 0.02, 1.25); }
+  else { cam.th = clamp(cam.th - dx * 0.005, -1.1, 1.1); cam.ph = clamp(cam.ph + dy * 0.004, 0.08, 1.2); }
+});
+renderer.domElement.addEventListener('pointerup', () => drag = null);
+renderer.domElement.addEventListener('wheel', e => {
+  if (S.mode === 'show' || S.view === 'public') cam.fov = clamp(cam.fov + e.deltaY * 0.03, 30, 80);
+  else cam.r = clamp(cam.r + e.deltaY * 0.2, 80, 420);
+}, { passive: true });
+
+// ================= interfața =================
+let toastT = 0;
+function toast(t, s = 2.4) { $('toast').innerHTML = t; $('toast').classList.add('show'); toastT = s; }
+function hud() {
+  $('money').textContent = '💰 ' + lei(S.money);
+  $('round').textContent = '🎆 Runda ' + S.round;
+  const r = Math.round(S.rep); $('rep').textContent = '★'.repeat(r) + '☆'.repeat(5 - r);
+}
+function stockList() {
+  return Object.entries(S.stock).filter(([, n]) => n > 0).map(([k, n]) => { const [ty, c] = k.split('|'); return { ty, c, n }; })
+    .sort((a, b) => TYPES.indexOf(TY[a.ty]) - TYPES.indexOf(TY[b.ty]));
+}
+const stockValue = () => stockList().reduce((a, s) => a + TY[s.ty].price * s.n, 0);
+let cur = null;
+function refresh() { cur = evaluate(S.client.X, S.plan); renderBrief(); drawTimeline(); renderRacks(); }
+
+function renderBrief() {
+  const c = S.client;
+  const pct = Math.round(cur.total * 100);
+  const pay = Math.round(c.fee * cur.total * (cur.total >= 0.95 ? 1.15 : 1));
+  const open = $('brief').classList.contains('open');
+  $('brief').innerHTML = `
+    <div class="who"><span class="av">${c.av}</span><div><b>${c.name}</b><small>${c.who} · onorariu ${lei(c.fee)}</small></div><button class="tog" id="bTog">${open ? '▴' : '▾'}</button></div>
+    <div class="say">„${c.say}”</div>
+    <ul class="exps">${c.X.map((e, i) => { const t = expText(e), r = cur.res[i]; const cl = r.s >= 0.999 ? 'ok' : r.s >= 0.5 ? 'half' : ''; return `<li class="${cl}"><span class="ic">${t.i}</span><span class="tx">${t.t}</span><span class="st">${r.s >= 0.999 ? '✓ ' : ''}${r.lbl}</span></li>`; }).join('')}</ul>
+    <div class="sum">
+      <div>Mulțumire estimată<b class="${pct >= 80 ? 'pos' : pct < 50 ? 'neg' : ''}">${pct}%</b></div>
+      <div>Plată estimată<b class="${pay > 0 ? 'pos' : ''}">${lei(pay)}</b></div>
+      <div>Cheltuit runda asta<b>${lei(S.spent)}</b></div>
+      <div>Bombe în plan<b>${S.plan.length}</b></div>
+    </div>
+    <button id="bStart" ${S.plan.length ? '' : 'disabled'}>🎆 Pornește spectacolul</button>
+    <div class="hint">Cumperi artificii din 🛒 Magazin, le pui în 🧨 Plan pe o rampă și cu ora de aprindere (secunda). Bomba explodează după ce urcă, cu câteva secunde mai târziu. Tot ce n-ai folosit rămâne în stoc pentru runda următoare.</div>`;
+  $('bTog').onclick = () => { $('brief').classList.toggle('open'); renderBrief(); };
+  $('bStart').onclick = startShow;
+}
+
+function setTab(t) { S.tab = t; [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); renderPane(); }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
+function renderPane() {
+  const n = S.plan.length;
+  $('tabs').children[1].textContent = '🧨 Plan' + (n ? ` (${n})` : '');
+  if (S.tab === 'shop') renderShop(); else renderPlan();
+}
+function renderShop() {
+  const groups = [['Bombe (explodează sus)', TYPES.filter(t => !t.kind)], ['Baterii și fântâni', TYPES.filter(t => t.kind)]];
+  let h = '';
+  for (const [title, list] of groups) {
+    h += `<div class="sec">${title}</div>`;
+    for (const t of list) {
+      const meta = t.kind === 'fountain' ? `la sol · ${t.dur} s` : t.kind === 'cake' ? `${t.shots} focuri · ${t.dur} s · ${t.h} m` : `${t.cal} mm · ${t.h} m · ${SHAPE[t.shape].icon} ${SHAPE[t.shape].n}`;
+      h += `<div class="it"><div class="row"><span class="e">${icon(t)}</span><div class="tx"><b>${t.n}</b><small>${meta}</small><small>${t.desc}</small></div>
+        <button class="pv" data-pv="${t.id}" title="Încearcă (nu se consumă)">👁</button><span class="pr">${lei(t.price)}</span></div>
+        <div class="cols">${t.colors.map(c => { const k = S.stock[skey(t.id, c)] || 0; return `<button class="cbtn" data-buy="${t.id}" data-c="${c}" title="Cumpără ${COL[c].n}"><i style="${dot(c)}"></i>${COL[c].n}${k ? `<em>${k}</em><span class="m" data-sell="${t.id}" data-c="${c}" title="Vinde înapoi">−</span>` : ''}</button>`; }).join('')}</div></div>`;
+    }
+  }
+  $('pane').innerHTML = h;
+}
+$('pane').addEventListener('click', e => {
+  const sell = e.target.closest('[data-sell]');
+  if (sell) { e.stopPropagation(); const k = skey(sell.dataset.sell, sell.dataset.c); if (S.stock[k] > 0) { S.stock[k]--; S.money += TY[sell.dataset.sell].price; S.spent -= TY[sell.dataset.sell].price; hud(); renderPane(); refresh(); saveGame(); } return; }
+  const buy = e.target.closest('[data-buy]');
+  if (buy) {
+    const t = TY[buy.dataset.buy]; audio();
+    if (S.money < t.price) { toast('💸 Nu ai destui bani. Vinde ceva înapoi sau folosește ce ai în stoc.'); return; }
+    S.money -= t.price; S.spent += t.price; const k = skey(t.id, buy.dataset.c); S.stock[k] = (S.stock[k] || 0) + 1;
+    toast(`${icon(t)} ${t.n} ${COL[buy.dataset.c].n} în stoc. Pune-l în 🧨 Plan.`, 1.6);
+    hud(); renderPane(); refresh(); saveGame(); return;
+  }
+  const pv = e.target.closest('[data-pv]');
+  if (pv) { audio(); const t = TY[pv.dataset.pv]; preview({ ty: t.id, c: pv.dataset.c || t.colors[0], slot: 4 }); return; }
+  const add = e.target.closest('[data-add]');
+  if (add) { addCue(add.dataset.add, add.dataset.c); return; }
+  const del = e.target.closest('[data-del]');
+  if (del) { const q = S.plan.find(q => q.id === +del.dataset.del); if (q) { S.plan.splice(S.plan.indexOf(q), 1); const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; renderPane(); refresh(); saveGame(); } return; }
+  const pq = e.target.closest('[data-pq]');
+  if (pq) { const q = S.plan.find(q => q.id === +pq.dataset.pq); if (q) preview(q); return; }
+  const tool = e.target.closest('[data-tool]');
+  if (tool) { tools[tool.dataset.tool](); return; }
+});
+function addCue(ty, c, t) {
+  const k = skey(ty, c); if (!(S.stock[k] > 0)) return;
+  S.stock[k]--;
+  const lastT = S.plan.reduce((a, q) => Math.max(a, q.t), -2.5);
+  const used = S.plan.map(q => q.slot);
+  let slot = 0, best = 1e9;
+  for (let i = 0; i < SLOTS; i++) { const u = used.filter(s => s === i).length * 10 + Math.abs(i - 4.5) * 0.1 + Math.random() * 0.01; if (u < best) { best = u; slot = i; } }
+  S.plan.push({ id: S.nextId++, ty, c, slot, t: t ?? Math.round((lastT + 2.5) * 10) / 10 });
+  S.plan.sort((a, b) => a.t - b.t);
+  renderPane(); refresh(); saveGame();
+}
+const tools = {
+  all() { for (const s of stockList()) for (let i = 0; i < s.n; i++) addCue(s.ty, s.c); },
+  spread() {
+    // întinde bombele uniform pe durata cerută; bateriile la final, fântânile din 10 în 10 s
+    const d = S.client.X.find(e => e.k === 'dur'); const D = d ? (d.a + d.b) / 2 : 40;
+    const sh = S.plan.filter(q => !TY[q.ty].kind).sort((a, b) => TY[a.ty].h - TY[b.ty].h || a.t - b.t);
+    const ck = S.plan.filter(q => TY[q.ty].kind === 'cake'), fo = S.plan.filter(q => TY[q.ty].kind === 'fountain');
+    let end = D - 3;
+    ck.forEach((q, i) => { const t = TY[q.ty]; q.t = Math.max(0, Math.round((D - (t.dur + rise(t.h) + 2) - (ck.length - 1 - i) * t.dur * 0.6) * 10) / 10); end = Math.min(end, q.t + 2); });
+    fo.forEach((q, i) => q.t = i * 10);
+    const n = sh.length;
+    sh.forEach((q, i) => { const tb = n === 1 ? end / 2 : end * i / (n - 1); q.t = Math.max(0, Math.round((tb - rise(TY[q.ty].h)) * 10) / 10); });
+    S.plan.forEach((q, i) => q.slot = (i * 3) % SLOTS);
+    S.plan.sort((a, b) => a.t - b.t); renderPane(); refresh(); saveGame();
+  },
+  clear() { for (const q of S.plan) { const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; } S.plan = []; renderPane(); refresh(); saveGame(); }
+};
+function renderPlan() {
+  const st = stockList();
+  let h = `<canvas id="tl"></canvas>`;
+  h += `<div class="sec">Stoc (apasă ca să pui în plan)</div>`;
+  h += st.length ? `<div class="stock">${st.map(s => `<button data-add="${s.ty}" data-c="${s.c}"><i style="${dot(s.c)}"></i>${icon(TY[s.ty])} ${TY[s.ty].n} ×${s.n}</button>`).join('')}</div>`
+    : `<div class="empty">Stocul e gol. Cumpără artificii din 🛒 Magazin.</div>`;
+  h += `<div class="tools">${st.length ? '<button data-tool="all">➕ Pune tot stocul</button>' : ''}${S.plan.length > 1 ? '<button data-tool="spread">📐 Întinde pe durată</button>' : ''}${S.plan.length ? '<button data-tool="clear">↩️ Golește planul</button>' : ''}</div>`;
+  h += `<div class="sec">Ordinea focurilor</div>`;
+  if (!S.plan.length) h += `<div class="empty">Nimic în plan. Fiecare foc primește o rampă (1–10) și secunda la care se aprinde.</div>`;
+  for (const q of S.plan) {
+    const t = TY[q.ty];
+    const when = t.kind === 'fountain' ? `${q.t}–${(q.t + t.dur).toFixed(1)} s la sol` : t.kind === 'cake' ? `explozii ${(q.t + rise(t.h)).toFixed(1)}–${(q.t + t.dur + rise(t.h)).toFixed(1)} s` : `explodează la ${(q.t + rise(t.h)).toFixed(1)} s · ${t.h} m`;
+    h += `<div class="cue" data-id="${q.id}"><span class="e">${icon(t)}</span><div class="nm"><b><i style="${dot(q.c)}"></i>${t.n}</b><small>${when}</small></div>
+      <label>Rampă<select data-slot="${q.id}">${Array.from({ length: SLOTS }, (_, i) => `<option value="${i}" ${i === q.slot ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label>Aprindere (s)<input type="number" min="0" max="240" step="0.5" value="${q.t}" data-t="${q.id}"></label>
+      <button class="x" data-del="${q.id}" title="Scoate din plan">✕</button></div>`;
+  }
+  $('pane').innerHTML = h;
+  drawTimeline();
+}
+$('pane').addEventListener('input', e => {
+  const id = +(e.target.dataset.t || e.target.dataset.slot); if (!id) return;
+  const q = S.plan.find(q => q.id === id); if (!q) return;
+  if (e.target.dataset.t) { const v = parseFloat(e.target.value); if (!isNaN(v)) q.t = clamp(Math.round(v * 10) / 10, 0, 240); }
+  else q.slot = +e.target.value;
+  refresh(); saveGame();
+});
+$('pane').addEventListener('change', e => { if (e.target.dataset.t) { S.plan.sort((a, b) => a.t - b.t); renderPane(); } });
+// tastele din câmpuri nu trebuie să ajungă la joc
+$('pane').addEventListener('keydown', e => e.stopPropagation());
+
+function drawTimeline() {
+  const cv = $('tl'); if (!cv || !cur) return;
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio);
+  cv.width = w * dpr; cv.height = h * dpr;
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const sim = cur.sim, d = S.client.X.find(e => e.k === 'dur');
+  const T = Math.max(20, sim.last + 3, d ? d.b + sim.first + 5 : 0);
+  const X0 = 26, W = w - X0 - 6, Y0 = h - 16, H = Y0 - 8;
+  const tx = t => X0 + t / T * W, hy = m => Y0 - m / 210 * H;
+  x.clearRect(0, 0, w, h);
+  if (d) { x.fillStyle = 'rgba(80,230,120,.12)'; x.fillRect(tx(sim.first + d.a), 0, tx(sim.first + d.b) - tx(sim.first + d.a), Y0); }
+  x.strokeStyle = 'rgba(255,255,255,.12)'; x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '10px system-ui'; x.lineWidth = 1;
+  for (const m of [50, 100, 150, 200]) { x.beginPath(); x.moveTo(X0, hy(m)); x.lineTo(w, hy(m)); x.stroke(); x.fillText(m + 'm', 1, hy(m) + 3); }
+  const step = T > 80 ? 20 : 10;
+  for (let t = 0; t <= T; t += step) x.fillText(t + 's', tx(t) - 6, h - 3);
+  // pauza cea mai lungă
+  const gE = S.client.X.find(e => e.k === 'gap');
+  if (gE && sim.maxGap > gE.s) { x.fillStyle = 'rgba(255,80,60,.3)'; x.fillRect(tx(sim.gapAt), 0, tx(sim.gapAt + sim.maxGap) - tx(sim.gapAt), Y0); }
+  for (const q of S.plan) {
+    const t = TY[q.ty];
+    if (t.kind === 'fountain') { x.fillStyle = COL[q.c].hex; x.globalAlpha = .7; x.fillRect(tx(q.t), Y0 - 5, tx(q.t + t.dur) - tx(q.t), 5); x.globalAlpha = 1; }
+  }
+  for (const e of sim.ev) {
+    x.beginPath();
+    if (e.small) { x.fillStyle = 'rgba(255,255,255,.55)'; x.arc(tx(e.t), hy(e.h), 1.6, 0, 7); }
+    else { x.fillStyle = COL[e.c].hex; x.shadowColor = COL[e.c].hex; x.shadowBlur = 6; x.arc(tx(e.t), hy(e.h), e.h >= 150 ? 5 : 4, 0, 7); }
+    x.fill(); x.shadowBlur = 0;
+  }
+}
+
+// rampele afișează câte tuburi au
+function renderRacks() {
+  const per = Array.from({ length: SLOTS }, () => []);
+  for (const q of S.plan) per[q.slot].push(q);
+  per.forEach((list, i) => {
+    const g = slotTubes[i];
+    while (g.children.length) g.remove(g.children[0]);
+    list.forEach((q, k) => { const m = new THREE.Mesh(tubeGeo, tubeMat); m.position.set(-1.8 + (k % 6) * 0.72, 0.3, -0.6 + Math.floor(k / 6) * 0.6); g.add(m); });
+  });
+}
+
+function preview(q) {
+  if (S.mode === 'show') return;
+  launch({ ty: q.ty, c: q.c, slot: q.slot ?? 4 });
+  if (S.view !== 'public') toast('👁 Previzualizare: ' + TY[q.ty].n, 1.4);
+}
+
+// ================= spectacolul =================
+let showQ = [], showT = 0, speed = 1, showEnd = 0, lastLight = 0, boredSaid = false, gapLimit = 99;
+function startShow() {
+  if (!S.plan.length) return;
+  audio(); if (AC && AC.state === 'suspended') AC.resume();
+  S.mode = 'show'; document.body.classList.add('showing');
+  shells.length = 0; fountains.length = 0; PN = 0;
+  showQ = S.plan.slice().sort((a, b) => a.t - b.t).map(q => ({ ...q }));
+  const sim = cur.sim;
+  showT = Math.min(0, sim.first) - 2.5; // scurtă pauză de liniște
+  showEnd = sim.last + 2;
+  speed = 1; $('bSpeed').textContent = '⏩ 1×';
+  cam.yaw = 0; cam.pitch = 0.3; cam.fov = 62;
+  lastLight = 0; boredSaid = false;
+  const g = S.client.X.find(e => e.k === 'gap'); gapLimit = g ? g.s : 6;
+  toast('🤫 Se sting luminile… Trage cu mouse-ul/degetul ca să te uiți în jur.', 2.5);
+}
+function updateShow(dt) {
+  const prev = showT; showT += dt;
+  while (showQ.length && showQ[0].t <= showT) launch(showQ.shift());
+  $('showT').textContent = '⏱ ' + Math.max(0, showT - cur.sim.first).toFixed(1) + ' s';
+  // publicul se plictisește dacă cerul stă gol
+  const lit = cur.sim.cover.some(([a, b]) => showT >= a && showT <= b);
+  if (lit) { lastLight = showT; boredSaid = false; }
+  else if (showT > cur.sim.cover[0]?.[0] && showT - lastLight > gapLimit && !boredSaid && showT < cur.sim.last) { boredSaid = true; say(pick(['😐 S-a terminat?', '🥱 Hmm…', '😕 Gata?']), 0.5, 0.6); }
+  if (showT > showEnd && !shells.length && prev <= showEnd) endShow();
+}
+function say(t, x, y) {
+  const el = document.createElement('span'); el.textContent = t;
+  el.style.left = (x * 100) + '%'; el.style.top = (y * 100) + '%';
+  $('react').appendChild(el); setTimeout(() => el.remove(), 2700);
+}
+let lastSay = 0;
+function crowdReact(p, cal, shape) {
+  const now = performance.now();
+  const wow = cal >= 125 || shape === 'inima' || shape === 'stea' || shape === 'inel';
+  if (!wow || now - lastSay < 1800) return;
+  lastSay = now;
+  const v = p.clone().project(camera);
+  const lines = { inima: ['❤️ Aww!', '😍 O inimă!'], stea: ['⭐ O stea!', '🤩 Uau!'], inel: ['⭕ Ce rotund!', '😮 Ooo!'], salcie: ['😮 Ooooo…', '✨ Superb!'], palmier: ['🌴 Uau!', '😮 Ooo!'] };
+  setTimeout(() => {
+    say(pick(lines[shape] || ['😮 Ooo!', '🤩 Waaau!', '👏 Bravo!', '😍 Ce frumos!']), clamp(0.5 + rr(-0.25, 0.25), 0.1, 0.85), clamp(0.72 + rr(-0.06, 0.06), 0.3, 0.85));
+    if (Math.random() < 0.6) sCrowd('ooh');
+  }, 500);
+}
+$('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $('bSpeed').textContent = '⏩ ' + speed + '×'; };
+$('bSkip').onclick = () => endShow();
+function endShow() {
+  if (S.mode !== 'show') return;
+  S.mode = 'result';
+  showQ = []; shells.length = 0; fountains.length = 0;
+  sCrowd('cheer');
+  setTimeout(results, 900);
+}
+
+function results() {
+  if (S.replay) {
+    S.plan = []; S.replay = false;
+    showPanel(`<h2>🔁 Gata reluarea</h2><p style="text-align:center">Reluările nu se plătesc. Te așteaptă următorul client.</p><button class="go" id="bNext">Următorul client ➜</button>`);
+    $('bNext').onclick = () => { S.round++; newRound(); };
+    return;
+  }
+  const c = S.client, ev = cur, tot = ev.total;
+  const tip = tot >= 0.95 ? Math.round(c.fee * tot * 0.15) : 0;
+  const pay = Math.max(0, Math.round(c.fee * tot) + tip - c.avans);
+  const used = S.plan.reduce((a, q) => a + TY[q.ty].price, 0);
+  S.money += pay;
+  const stars = clamp(Math.round(tot * 5 + 0.2), 1, 5);
+  S.rep = clamp(S.rep * 0.6 + stars * 0.4, 1, 5);
+  S.played++; S.best = Math.max(S.best, Math.round(tot * 100));
+  const quotes = tot >= 0.95 ? ['Perfect! Exact cum ne-am dorit! 🤩', 'Lumea încă aplaudă. Vă chemăm și la anul!', 'A fost magic. Bacșișul e meritat!']
+    : tot >= 0.75 ? ['Foarte frumos, mulțumim!', 'A plăcut mult, câteva lucruri au lipsit.'] : tot >= 0.5 ? ['Hmm, ne așteptam la mai mult.', 'A fost ok, dar nu ce am cerut.'] : ['Asta a fost tot?! Nu plătim tot.', 'Dezamăgitor. Oamenii au plecat devreme.'];
+  const done = S.plan.slice();
+  S.plan = []; S.spent = 0;
+  showPanel(`<h2>${c.av} ${c.name}</h2>
+    <div class="big">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</div>
+    <div class="quote">„${pick(quotes)}” <small style="font-weight:500;opacity:.7">– ${c.who}</small></div>
+    <ul class="res">${c.X.map((e, i) => { const r = ev.res[i], t = expText(e); return `<li class="${r.s >= .999 ? 'g' : r.s >= .5 ? 'y' : ''}"><span>${t.i} ${t.t}</span><b>${r.s >= .999 ? '✓' : Math.round(r.s * 100) + '%'} · ${r.lbl}</b></li>`; }).join('')}</ul>
+    <div class="stats">
+      <div>Mulțumire<b>${Math.round(tot * 100)}%</b></div>
+      <div>Onorariu × mulțumire<b>${lei(Math.round(c.fee * tot))}</b></div>
+      <div>Bacșiș (95%+)<b>${tip ? '+' + lei(tip) : '–'}</b></div>
+      <div>${c.avans ? 'Minus avansul' : 'Artificii folosite'}<b>${c.avans ? '−' + lei(c.avans) : lei(used)}</b></div>
+    </div>
+    <p style="text-align:center;font-size:17px">Primești <b>${lei(pay)}</b>. Acum ai <b>${lei(S.money)}</b>.</p>
+    <button class="go" id="bNext">Următorul client ➜</button>
+    <button class="go2" id="bReplay">🔁 Mai vreau o dată (gratis, fără plată)</button>`);
+  $('bNext').onclick = () => { S.round++; newRound(); };
+  $('bReplay').onclick = () => {
+    hidePanel(); S.plan = done; S.mode = 'plan'; refresh(); startShow(); S.replay = true;
+  };
+  saveGame();
+}
+
+function newRound() {
+  S.plan = []; S.spent = 0; S.replay = false;
+  S.client = genClient(S.round);
+  const have = S.money + stockValue();
+  if (have < S.client.cost * 1.1) {
+    S.client.avans = Math.min(S.client.fee - 100, Math.ceil((S.client.cost * 1.1 - have) / 50) * 50);
+    S.money += S.client.avans;
+  }
+  S.mode = 'plan'; document.body.classList.remove('showing');
+  hidePanel(); hud(); setTab('shop'); refresh(); saveGame();
+  const c = S.client;
+  showPanel(`<h2>${c.av} Client nou</h2>
+    <p style="text-align:center;font-size:17px"><b>${c.name}</b><br><span style="opacity:.75">${c.who}:</span> „${c.say}”</p>
+    <ul class="res">${c.X.map(e => { const t = expText(e); return `<li class="y"><span>${t.i} ${t.t}</span></li>`; }).join('')}</ul>
+    <div class="stats"><div>Onorariu (dacă sunt mulțumiți 100%)<b>${lei(c.fee)}</b></div><div>Bugetul tău${c.avans ? ' (cu avans)' : ''}<b>${lei(S.money)}</b></div></div>
+    ${c.avans ? `<p style="text-align:center">Clientul îți dă un avans de <b>${lei(c.avans)}</b>, care se scade din plată.</p>` : ''}
+    <button class="go" id="bOk">Hai la cumpărături 🛒</button>`);
+  $('bOk').onclick = hidePanel;
+}
+
+function showPanel(h) { $('panel').innerHTML = h; $('overlay').classList.add('show'); }
+function hidePanel() { $('overlay').classList.remove('show'); }
+function help(first) {
+  showPanel(`<h1>🎆 Fireworks</h1>
+    <p>Ești pirotehnist. Fiecare client îți spune ce așteaptă publicul de la spectacol: culori, forme, înălțime, cât să țină, un final grandios…</p>
+    <ol>
+      <li><b>🛒 Magazin</b>: cumperi artificii din bugetul tău, alegând culoarea. Cu 👁 vezi cum arată, fără să plătești.</li>
+      <li><b>🧨 Plan</b>: pui fiecare artificiu pe o rampă (1–10) și setezi secunda la care se aprinde. Bomba urcă câteva secunde și abia apoi explodează. Graficul îți arată când și cât de sus.</li>
+      <li><b>🎆 Pornește spectacolul</b> și privește-l de jos, din mijlocul publicului. Trage cu mouse-ul sau cu degetul ca să te uiți în jur.</li>
+      <li>Ești plătit după cât de mulțumit e clientul. 95%+ aduce și bacșiș. Ce n-ai folosit rămâne în stoc.</li>
+    </ol>
+    <p style="font-size:13px;opacity:.75">Sfat: lista din stânga se face verde pe măsură ce planul îndeplinește cerințele. 👀 arată rampele așa cum le vede publicul.</p>
+    <button class="go" id="bGo">${first ? 'Începe' : 'Înapoi la joc'}</button>
+    ${first && S.played ? '<button class="go2" id="bReset">Joc nou de la zero</button>' : ''}`);
+  $('bGo').onclick = () => { audio(); hidePanel(); if (!S.client) newRound(); };
+  const r = $('bReset'); if (r) r.onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); };
+}
+$('bHelp').onclick = () => help(false);
+$('bSound').onclick = () => { S.sound = !S.sound; $('bSound').textContent = S.sound ? '🔊' : '🔇'; if (master) master.gain.value = S.sound ? 0.9 : 0; saveGame(); };
+$('bView').onclick = () => { S.view = S.view === 'public' ? '' : 'public'; $('bView').textContent = S.view === 'public' ? '🗺️' : '👀'; if (S.view === 'public') { cam.yaw = 0; cam.pitch = 0.3; } };
+addEventListener('keydown', e => { if (e.key === 'm' || e.key === 'M') $('bSound').click(); if (e.key === 'Escape' && S.mode === 'show') endShow(); });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  drawTimeline();
+});
+
+// ================= bucla =================
+const clock = new THREE.Clock();
+let idleT = 0;
+function update(dt) {
+  const sdt = dt * (S.mode === 'show' ? speed : 1);
+  simT += sdt;
+  if (S.mode === 'show') updateShow(sdt);
+  updateShells(sdt);
+  updateParticles(sdt);
+  updateFx(sdt);
+  rackLight.intensity = S.mode === 'show' ? 0 : 60;
+  for (const l of rackLabels) l.visible = S.mode !== 'show';
+  document.body.classList.toggle('noclient', !S.client);
+  // la ecranul de start, câteva artificii de decor
+  if (!S.client || $('overlay').classList.contains('show') && S.mode !== 'result') {
+    idleT -= dt;
+    if (idleT <= 0) { idleT = rr(1.2, 2.6); const t = pick(TYPES.filter(t => !t.kind && !t.loud)); launch({ ty: t.id, c: pick(t.colors), slot: ri(0, SLOTS - 1) }); }
+  }
+}
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  update(dt);
+  placeCamera();
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+  composer.render();
+  requestAnimationFrame(frame);
+}
+
+// ================= start =================
+const had = loadSave();
+$('bSound').textContent = S.sound ? '🔊' : '🔇';
+S.mode = 'plan';
+if (had) { hud(); setTab('shop'); refresh(); }
+else hud();
+help(true);
+if (had) $('bGo').textContent = 'Continuă';
+frame();
+
+// pentru teste
+window.__game = { S, TY, TYPES, genClient, evaluate, simulate, autoPlan, launch, startShow, endShow, newRound, refresh, cam,
+  get PN() { return PN; },
+  step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); },
+  autoSolve() {
+    const sol = autoPlan(S.client.X);
+    for (const it of sol.items) { S.money -= TY[it.ty].price; S.spent += TY[it.ty].price; }
+    S.plan = sol.plan.map(q => ({ ...q, id: S.nextId++ }));
+    hud(); renderPane(); refresh();
+  } };
+</script>
+</body>
+</html>
