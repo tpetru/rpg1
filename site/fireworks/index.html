@@ -64,7 +64,44 @@
   .cbtn i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
   .cbtn em { font-style: normal; background: #6b2a8f; border-radius: 6px; padding: 0 5px; margin-left: 2px; }
   .cbtn:hover { background: rgba(255,255,255,.16); }
-  .cbtn .m { margin-left: 3px; padding: 0 5px; border-radius: 6px; background: rgba(255,80,70,.35); }
+  .cbtn.on { background: rgba(255,255,255,.2); outline: 2px solid #fff; }
+  .cbtn em { background: #1f7a3a; }
+  .buyrow { display: flex; align-items: center; gap: 8px; margin: 9px 0 0 38px; flex-wrap: wrap; }
+  .buyrow .lbl { font-size: 12.5px; opacity: .8; }
+  .step { display: inline-flex; align-items: center; background: #1b2030; border: 1px solid #39415a; border-radius: 10px; overflow: hidden; }
+  .step button { width: 34px; height: 32px; font-size: 19px; font-weight: 800; background: #2a3146; border-radius: 0; }
+  .step button:hover { background: #3a4260; }
+  .step button.plus { background: #1f7a3a; } .step button.plus:hover { background: #26944a; }
+  .step input { width: 42px; height: 32px; border: 0; background: transparent; text-align: center; font-weight: 800; font-size: 16px; -moz-appearance: textfield; }
+  .step input::-webkit-inner-spin-button, .step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .buyrow .sub { margin-left: auto; font-weight: 800; color: #7df59a; font-size: 14px; }
+  .have { font-size: 12px; opacity: .75; margin: 6px 0 0 38px; display: flex; gap: 8px; align-items: center; }
+  .have button { background: rgba(255,255,255,.08); padding: 3px 8px; font-size: 11.5px; font-weight: 700; }
+  .have button:hover { background: rgba(255,80,70,.4); }
+  .it.incart { border: 1px solid rgba(70,220,110,.45); }
+  #cart { display: none; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
+  #side.shop #cart { display: block; }
+  #cartHead { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  #cartHead .ct { flex: 1; font-size: 13px; line-height: 1.3; }
+  #cartHead .ct b { font-size: 15px; display: block; }
+  #cartHead .ct small { opacity: .7; }
+  #cartHead .ct small.neg { color: #ff8a7a; opacity: 1; font-weight: 700; }
+  #bPay { background: #1f7a3a; padding: 11px 14px; font-weight: 800; font-size: 15px; white-space: nowrap; box-shadow: 0 3px 0 #11461f; }
+  #bPay:hover:not(:disabled) { background: #26944a; }
+  #bPay:disabled { opacity: .4; cursor: default; box-shadow: none; }
+  #cartList { max-height: 32vh; overflow: auto; margin-bottom: 8px; }
+  #cart:not(.open) #cartList { display: none; }
+  .cl { display: grid; grid-template-columns: 22px 1fr auto auto 26px; gap: 7px; align-items: center; padding: 5px 4px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .cl i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .cl .n small { display: block; opacity: .65; font-size: 11px; }
+  .cl .step button { width: 28px; height: 26px; font-size: 16px; } .cl .step input { width: 32px; height: 26px; font-size: 14px; }
+  .cl .x { background: rgba(255,80,70,.22); width: 26px; height: 26px; font-size: 12px; }
+  .cl b { font-size: 13px; color: #ffd76a; }
+  .cartEmpty { font-size: 12.5px; opacity: .6; padding: 4px 2px 8px; }
+  .aib { display: block; width: 100%; margin-top: 7px; padding: 10px; font-weight: 800; font-size: 14px; background: linear-gradient(90deg, #2b6cd6, #6b2a8f); }
+  .aib:hover { filter: brightness(1.15); }
+  .aib.auto { background: linear-gradient(90deg, #1f7a3a, #2b9a6a); font-size: 15px; padding: 12px; }
+  .shopHelp { font-size: 12.5px; line-height: 1.45; background: rgba(107,42,143,.35); border-radius: 10px; padding: 7px 10px; }
   .pv { background: rgba(255,255,255,.08); width: 30px; height: 30px; font-size: 15px; flex: none; }
   .pv:hover { background: rgba(255,255,255,.18); }
   .sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; opacity: .6; margin: 10px 2px 6px; }
@@ -98,6 +135,14 @@
   body.showing #show { display: flex; }
   body.noclient #brief, body.noclient #side, body.noclient #bView { display: none; }
   body.showing #btns { right: 10px; bottom: auto; top: calc(10px + var(--gb, 0px)); }
+  #mnav { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; grid-template-columns: repeat(4, 1fr) 1.35fr; gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: rgba(10, 12, 20, .94); border-top: 1px solid rgba(255,255,255,.1); }
+  #mnav button { background: transparent; padding: 5px 2px; font-size: 11.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #b9bfd0; position: relative; }
+  #mnav button .e { font-size: 20px; }
+  #mnav button.on { background: rgba(107,42,143,.55); color: #fff; }
+  #mnav button i { position: absolute; top: 1px; right: 6px; font-style: normal; font-size: 10px; background: #6b2a8f; color: #fff; border-radius: 7px; padding: 0 4px; }
+  #mnav button#mStart { background: linear-gradient(90deg, #b8325a, #e0622a); color: #fff; font-size: 13px; }
+  #mnav button#mStart:disabled { opacity: .4; }
+  body.showing #mnav, body.noclient #mnav { display: none !important; }
   #react { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
   #react span { position: absolute; font-weight: 800; font-size: 20px; color: #fff; text-shadow: 0 2px 6px #000; animation: up 2.6s ease-out forwards; white-space: nowrap; }
   @keyframes up { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-90px); } }
@@ -130,12 +175,29 @@
     #hud .chip { font-size: 13px; padding: 5px 8px; }
     #btns { right: 8px; top: calc(8px + var(--gb, 0px)); bottom: auto; }
     .ib { width: 34px; height: 34px; font-size: 16px; }
-    #brief { left: 6px; right: 6px; width: auto; top: calc(48px + var(--gb, 0px)); max-height: 38vh; padding: 8px 10px; }
-    #brief .who .tog { display: block; }
-    #brief:not(.open) .say, #brief:not(.open) .sum, #brief:not(.open) .hint, #brief:not(.open) .exps li.ok { display: none; }
-    .exps li { padding: 4px 7px; font-size: 12.5px; margin: 3px 0; }
-    #bStart { padding: 9px; font-size: 16px; }
-    #side { left: 6px; right: 6px; width: auto; top: auto; bottom: 6px; height: 44vh; padding: 8px; }
+    /* pe telefon: un singur panou o dată, ales din bara de jos */
+    #brief, #side { left: 6px; right: 6px; width: auto; top: calc(50px + var(--gb, 0px)); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); max-height: none; height: auto; padding: 10px; }
+    #brief { display: none; } #side { display: none; }
+    body.m-client #brief { display: flex; }
+    body.m-shop #side, body.m-plan #side { display: flex; }
+    #tabs { display: none; } #pane { margin-top: 0; }
+    #brief #bStart { display: none; }
+    .exps li { padding: 6px 8px; font-size: 13px; }
+    #btns { right: 8px; top: calc(8px + var(--gb, 0px)); bottom: auto; }
+    #mnav { display: grid; }
+    .cols, .buyrow, .have { margin-left: 0; }
+    .step button { width: 40px; height: 38px; } .step input { height: 38px; width: 46px; }
+    #cartList { max-height: 26vh; }
+    .cbtn { padding: 6px 9px 6px 6px; font-size: 13px; }
+    .buyrow .bb, .buyrow .sb { padding: 10px 14px; font-size: 14.5px; }
+    .pv { width: 38px; height: 38px; }
+    .cue { grid-template-columns: 24px 1fr auto auto 30px; }
+    .cue select, .cue input { padding: 7px 5px; font-size: 15px; }
+    .cue input { width: 66px; }
+    .cue .x { width: 30px; height: 30px; }
+    .stock button, .tools button { padding: 9px 11px; font-size: 13.5px; }
+    #show { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+    #toast { top: calc(52px + var(--gb, 0px)); bottom: auto; font-size: 14px; }
     #tl { height: 96px; }
     .panel { padding: 16px; } .panel h1 { font-size: 25px; }
   }
@@ -164,7 +226,15 @@
 <div class="card" id="side">
   <div id="tabs"><button data-t="shop" class="on">🛒 Magazin</button><button data-t="plan">🧨 Plan</button></div>
   <div id="pane"></div>
+  <div id="cart"></div>
 </div>
+<nav id="mnav">
+  <button data-m="client"><span class="e">📋</span>Client<i id="mPct"></i></button>
+  <button data-m="shop"><span class="e">🛒</span>Magazin</button>
+  <button data-m="plan"><span class="e">🧨</span>Plan<i id="mN"></i></button>
+  <button data-m="scene"><span class="e">👀</span>Scena</button>
+  <button id="mStart"><span class="e">🎆</span>Pornește</button>
+</nav>
 <div id="show">
   <div class="chip" id="showT">⏱ 0.0 s</div>
   <button id="bSpeed">⏩ 1×</button>
@@ -252,12 +322,12 @@ const calR = { 75: 34, 100: 46, 125: 58, 150: 92 };
 
 // ================= stare =================
 const S = {
-  money: 1500, round: 1, rep: 3, sound: true, stock: {}, plan: [], client: null, mode: 'plan',
+  money: 1500, round: 1, rep: 3, sound: true, stock: {}, cart: {}, plan: [], client: null, mode: 'plan',
   spent: 0, tab: 'shop', nextId: 1, best: 0, played: 0
 };
 const skey = (ty, c) => ty + '|' + c;
 function saveGame() {
-  try { localStorage.setItem(SAVE, JSON.stringify({ money: S.money, round: S.round, rep: S.rep, sound: S.sound, stock: S.stock, plan: S.plan, client: S.client, spent: S.spent, nextId: S.nextId, best: S.best, played: S.played })); } catch (e) {}
+  try { localStorage.setItem(SAVE, JSON.stringify({ money: S.money, round: S.round, rep: S.rep, sound: S.sound, stock: S.stock, cart: S.cart, plan: S.plan, client: S.client, spent: S.spent, nextId: S.nextId, best: S.best, played: S.played })); } catch (e) {}
 }
 function loadSave() {
   try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (d && d.client) Object.assign(S, d); return !!(d && d.client); } catch (e) { return false; }
@@ -977,7 +1047,7 @@ function burst(s) {
 }
 
 // ================= camera =================
-const cam = { th: 0.3, ph: 0.2, r: 125, target: new THREE.Vector3(0, 14, 0), yaw: 0, pitch: 0.3, fov: 62 };
+const cam = { th: 0.18, ph: 0.1, r: 270, target: new THREE.Vector3(0, 80, 0), yaw: 0, pitch: 0.3, fov: 62 };
 function placeCamera() {
   if (S.mode === 'show' || S.view === 'public') {
     camera.position.set(0, QY + 1.72, AUD_Z + 14);
@@ -987,7 +1057,7 @@ function placeCamera() {
   } else {
     const p = cam.target.clone().add(new THREE.Vector3(Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), Math.cos(cam.th) * Math.cos(cam.ph)).multiplyScalar(cam.r));
     camera.position.copy(p); camera.lookAt(cam.target);
-    if (camera.fov !== 55) { camera.fov = 55; camera.updateProjectionMatrix(); }
+    if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
   }
   pMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
@@ -997,12 +1067,12 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   if (S.mode === 'show' || S.view === 'public') { cam.yaw = clamp(cam.yaw - dx * 0.0035, -1.2, 1.2); cam.pitch = clamp(cam.pitch + dy * 0.0035, 0.02, 1.25); }
-  else { cam.th = clamp(cam.th - dx * 0.005, -1.1, 1.1); cam.ph = clamp(cam.ph + dy * 0.004, 0.08, 1.2); }
+  else { cam.th = clamp(cam.th - dx * 0.005, -1.1, 1.1); cam.ph = clamp(cam.ph + dy * 0.004, 0.02, 0.6); }
 });
 renderer.domElement.addEventListener('pointerup', () => drag = null);
 renderer.domElement.addEventListener('wheel', e => {
   if (S.mode === 'show' || S.view === 'public') cam.fov = clamp(cam.fov + e.deltaY * 0.03, 30, 80);
-  else cam.r = clamp(cam.r + e.deltaY * 0.2, 80, 420);
+  else cam.r = clamp(cam.r + e.deltaY * 0.2, 150, 450);
 }, { passive: true });
 
 // ================= interfața =================
@@ -1027,7 +1097,7 @@ function renderBrief() {
   const pay = Math.round(c.fee * cur.total * (cur.total >= 0.95 ? 1.15 : 1));
   const open = $('brief').classList.contains('open');
   $('brief').innerHTML = `
-    <div class="who"><span class="av">${c.av}</span><div><b>${c.name}</b><small>${c.who} · onorariu ${lei(c.fee)}</small></div><button class="tog" id="bTog">${open ? '▴' : '▾'}</button></div>
+    <div class="who"><span class="av">${c.av}</span><div><b>${c.name}</b><small>${c.who} · onorariu ${lei(c.fee)}</small></div></div>
     <div class="say">„${c.say}”</div>
     <ul class="exps">${c.X.map((e, i) => { const t = expText(e), r = cur.res[i]; const cl = r.s >= 0.999 ? 'ok' : r.s >= 0.5 ? 'half' : ''; return `<li class="${cl}"><span class="ic">${t.i}</span><span class="tx">${t.t}</span><span class="st">${r.s >= 0.999 ? '✓ ' : ''}${r.lbl}</span></li>`; }).join('')}</ul>
     <div class="sum">
@@ -1038,32 +1108,131 @@ function renderBrief() {
     </div>
     <button id="bStart" ${S.plan.length ? '' : 'disabled'}>🎆 Pornește spectacolul</button>
     <div class="hint">Cumperi artificii din 🛒 Magazin, le pui în 🧨 Plan pe o rampă și cu ora de aprindere (secunda). Bomba explodează după ce urcă, cu câteva secunde mai târziu. Tot ce n-ai folosit rămâne în stoc pentru runda următoare.</div>`;
-  $('bTog').onclick = () => { $('brief').classList.toggle('open'); renderBrief(); };
+  $('mPct').textContent = pct + '%'; $('mN').textContent = S.plan.length || ''; $('mN').style.display = S.plan.length ? '' : 'none';
+  $('mStart').disabled = !S.plan.length;
   $('bStart').onclick = startShow;
 }
 
-function setTab(t) { S.tab = t; [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); renderPane(); }
+// telefon: bara de jos alege ce panou se vede
+const isMob = () => matchMedia('(max-width: 900px)').matches;
+function setM(m) {
+  S.mview = m;
+  document.body.classList.remove('m-client', 'm-shop', 'm-plan', 'm-scene');
+  document.body.classList.add('m-' + m);
+  [...$('mnav').querySelectorAll('[data-m]')].forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (m === 'shop' || m === 'plan') setTab(m);
+}
+$('mnav').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { audio(); setM(b.dataset.m); } });
+$('mStart').onclick = () => startShow();
+function setTab(t) { S.tab = t; $('side').classList.toggle('shop', t === 'shop'); [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); renderPane(); }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
 function renderPane() {
   const n = S.plan.length;
   $('tabs').children[1].textContent = '🧨 Plan' + (n ? ` (${n})` : '');
   if (S.tab === 'shop') renderShop(); else renderPlan();
 }
+const SEL = {};
+const cartQty = k => (S.cart && S.cart[k]) || 0;
+function cartLines() {
+  return Object.entries(S.cart || {}).filter(([, n]) => n > 0).map(([k, n]) => { const [ty, c] = k.split('|'); return { k, ty, c, n, sum: TY[ty].price * n }; })
+    .sort((a, b) => TYPES.indexOf(TY[a.ty]) - TYPES.indexOf(TY[b.ty]));
+}
+const cartTotal = () => cartLines().reduce((a, l) => a + l.sum, 0);
+function setCart(k, n) { S.cart = S.cart || {}; n = clamp(Math.floor(n) || 0, 0, 99); if (n) S.cart[k] = n; else delete S.cart[k]; saveGame(); }
+const stepper = (k, n, cls = '') => `<span class="step ${cls}"><button data-cq="${k}" data-d="-1" title="Scoate unul">−</button><input type="number" min="0" max="99" value="${n}" data-cqi="${k}"><button class="plus" data-cq="${k}" data-d="1" title="Adaugă unul">+</button></span>`;
 function renderShop() {
   const groups = [['Bombe (explodează sus)', TYPES.filter(t => !t.kind)], ['Baterii și fântâni', TYPES.filter(t => t.kind)]];
-  let h = '';
+  let h = '<div class="shopHelp">Alege <b>culoarea</b>, pune cantitatea cu <b>+ / −</b> în coș, apoi apasă <b>💳 Plătește</b> jos. Ce cumperi ajunge în stoc, de unde îl pui în <b>🧨 Plan</b>.</div>' +
+    '<button class="aib auto" data-ai="auto">⚡ Cumpără automat tot ce trebuie pentru client</button>' +
+    '<button class="aib" data-ai="cart">🤖 Coș AI: doar pune în coș, plătești tu</button>';
   for (const [title, list] of groups) {
     h += `<div class="sec">${title}</div>`;
     for (const t of list) {
+      const sel = SEL[t.id] || t.colors[0], k = skey(t.id, sel), q = cartQty(k), have = S.stock[k] || 0;
+      const inCart = t.colors.some(c => cartQty(skey(t.id, c)));
       const meta = t.kind === 'fountain' ? `la sol · ${t.dur} s` : t.kind === 'cake' ? `${t.shots} focuri · ${t.dur} s · ${t.h} m` : `${t.cal} mm · ${t.h} m · ${SHAPE[t.shape].icon} ${SHAPE[t.shape].n}`;
-      h += `<div class="it"><div class="row"><span class="e">${icon(t)}</span><div class="tx"><b>${t.n}</b><small>${meta}</small><small>${t.desc}</small></div>
+      h += `<div class="it${inCart ? ' incart' : ''}"><div class="row"><span class="e">${icon(t)}</span><div class="tx"><b>${t.n}</b><small>${meta}</small><small>${t.desc}</small></div>
         <button class="pv" data-pv="${t.id}" title="Încearcă (nu se consumă)">👁</button><span class="pr">${lei(t.price)}</span></div>
-        <div class="cols">${t.colors.map(c => { const k = S.stock[skey(t.id, c)] || 0; return `<button class="cbtn" data-buy="${t.id}" data-c="${c}" title="Cumpără ${COL[c].n}"><i style="${dot(c)}"></i>${COL[c].n}${k ? `<em>${k}</em><span class="m" data-sell="${t.id}" data-c="${c}" title="Vinde înapoi">−</span>` : ''}</button>`; }).join('')}</div></div>`;
+        ${t.colors.length > 1 ? `<div class="cols">${t.colors.map(c => { const n = cartQty(skey(t.id, c)); return `<button class="cbtn${c === sel ? ' on' : ''}" data-selc="${t.id}" data-c="${c}" title="Alege culoarea ${COL[c].n}"><i style="${dot(c)}"></i>${COL[c].n}${n ? `<em>🛒${n}</em>` : ''}</button>`; }).join('')}</div>` : ''}
+        <div class="buyrow"><span class="lbl">În coș${t.colors.length > 1 ? ' (' + COL[sel].n + ')' : ''}:</span>${stepper(k, q)}<span class="sub">${q ? lei(q * t.price) : ''}</span></div>
+        ${have ? `<div class="have">📦 Ai deja <b>${have}</b> în stoc <button data-sell="${t.id}" data-c="${sel}" title="Vinde unul înapoi la prețul întreg">↩ vinde 1</button></div>` : ''}</div>`;
     }
   }
-  $('pane').innerHTML = h;
+  const st = $('pane').scrollTop;
+  $('pane').innerHTML = h; $('pane').scrollTop = st;
+  renderCart();
 }
+function renderCart() {
+  const L = cartLines(), tot = cartTotal(), n = L.reduce((a, l) => a + l.n, 0), left = S.money - tot;
+  const el = $('cart');
+  el.innerHTML = `<div id="cartList">${L.length ? L.map(l => { const t = TY[l.ty]; return `<div class="cl"><span>${icon(t)}</span><span class="n">${t.n}<small><i style="${dot(l.c)}"></i> ${COL[l.c].n} · ${lei(t.price)}/buc</small></span>${stepper(l.k, l.n)}<b>${lei(l.sum)}</b><button class="x" data-cx="${l.k}" title="Scoate din coș">✕</button></div>`; }).join('') + '<div class="tools"><button data-cclear="1">🗑 Golește coșul</button></div>' : '<div class="cartEmpty">Coșul e gol. Apasă + la un artificiu.</div>'}</div>
+    <div id="cartHead"><span style="font-size:24px">🛒</span><span class="ct"><b>${n ? `${n} buc · ${lei(tot)}` : 'Coș gol'} ${L.length ? (el.classList.contains('open') ? '▾' : '▴') : ''}</b><small class="${left < 0 ? 'neg' : ''}">${left < 0 ? `Îți lipsesc ${lei(-left)}` : `Rămâi cu ${lei(left)}`}</small></span>
+    <button id="bPay" ${!n || left < 0 ? 'disabled' : ''}>💳 Plătește${n ? ' ' + lei(tot) : ''}</button></div>`;
+  $('bPay').onclick = e => { e.stopPropagation(); checkout(); };
+  $('cartHead').onclick = () => { el.classList.toggle('open'); renderCart(); };
+}
+// „AI”: planificatorul jocului calculează un plan care mulțumește clientul 100%
+function aiCart() {
+  const sol = autoPlan(S.client.X);
+  const need = {};
+  for (const it of sol.items) { const k = skey(it.ty, it.c); need[k] = (need[k] || 0) + 1; }
+  const have = {};
+  for (const [k, n] of Object.entries(S.stock)) have[k] = (have[k] || 0) + n;
+  for (const q of S.plan) { const k = skey(q.ty, q.c); have[k] = (have[k] || 0) + 1; }
+  S.cart = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(need)) { const m = v - (have[k] || 0); if (m > 0) { S.cart[k] = m; n += m; } }
+  saveGame(); $('cart').classList.add('open'); renderPane();
+  toast(n ? `🤖 Am pus în coș ${n} artificii (${lei(cartTotal())}). Verifică și apasă 💳 Plătește.` : '🤖 Ai deja tot ce trebuie. Mergi la 🧨 Plan și apasă „Aranjează AI”.', 3);
+}
+function aiBuy() {
+  aiCart();
+  const tot = cartTotal();
+  if (!tot) return;
+  if (tot > S.money) { toast(`💸 Îți lipsesc ${lei(tot - S.money)}. Am lăsat lista în coș; scoate ce nu-ți permiți.`, 3.2); return; }
+  const n = cartLines().reduce((a, l) => a + l.n, 0);
+  checkout();
+  toast(`⚡ Am cumpărat ${n} artificii (${lei(tot)}). În 🧨 Plan apasă „🤖 Aranjează AI” sau pune-le tu.`, 3.2);
+}
+function aiPlan() {
+  // tot planul se întoarce în stoc, apoi îl rearanjăm după planul ideal
+  for (const q of S.plan) { const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; }
+  S.plan = [];
+  const sol = autoPlan(S.client.X);
+  let miss = 0;
+  for (const q of sol.plan) {
+    const k = skey(q.ty, q.c);
+    if (S.stock[k] > 0) { S.stock[k]--; S.plan.push({ id: S.nextId++, ty: q.ty, c: q.c, slot: q.slot, t: q.t }); } else miss++;
+  }
+  S.plan.sort((a, b) => a.t - b.t);
+  renderPane(); refresh(); saveGame();
+  toast(miss ? `🤖 Am aranjat ce aveai. Lipsesc ${miss} artificii: folosește 🤖 Coș AI în magazin.` : `🤖 Gata! Mulțumire estimată: ${Math.round(cur.total * 100)}%.` + (stockList().length ? ' Restul stocului l-am lăsat deoparte.' : ''), 3);
+}
+function checkout() {
+  const L = cartLines(), tot = cartTotal();
+  if (!L.length || tot > S.money) return;
+  audio();
+  S.money -= tot; S.spent += tot;
+  for (const l of L) S.stock[l.k] = (S.stock[l.k] || 0) + l.n;
+  S.cart = {}; $('cart').classList.remove('open');
+  toast(`✅ Ai cumpărat ${L.reduce((a, l) => a + l.n, 0)} artificii. Le găsești în stoc la 🧨 Plan.`, 2.6);
+  hud(); renderPane(); refresh(); saveGame();
+}
+$('cart').addEventListener('click', e => {
+  const cq = e.target.closest('[data-cq]');
+  if (cq) { e.stopPropagation(); setCart(cq.dataset.cq, cartQty(cq.dataset.cq) + +cq.dataset.d); renderPane(); return; }
+  const cx = e.target.closest('[data-cx]');
+  if (cx) { e.stopPropagation(); setCart(cx.dataset.cx, 0); renderPane(); return; }
+  if (e.target.closest('[data-cclear]')) { e.stopPropagation(); S.cart = {}; saveGame(); renderPane(); return; }
+  if (e.target.closest('input')) e.stopPropagation();
+});
+$('cart').addEventListener('change', e => { const k = e.target.dataset.cqi; if (k) { setCart(k, +e.target.value); renderPane(); } });
+$('cart').addEventListener('keydown', e => e.stopPropagation());
 $('pane').addEventListener('click', e => {
+  const sc = e.target.closest('[data-selc]');
+  if (sc) { SEL[sc.dataset.selc] = sc.dataset.c; renderPane(); return; }
+  const cq = e.target.closest('[data-cq]');
+  if (cq) { audio(); setCart(cq.dataset.cq, cartQty(cq.dataset.cq) + +cq.dataset.d); renderPane(); return; }
   const sell = e.target.closest('[data-sell]');
   if (sell) { e.stopPropagation(); const k = skey(sell.dataset.sell, sell.dataset.c); if (S.stock[k] > 0) { S.stock[k]--; S.money += TY[sell.dataset.sell].price; S.spent -= TY[sell.dataset.sell].price; hud(); renderPane(); refresh(); saveGame(); } return; }
   const buy = e.target.closest('[data-buy]');
@@ -1075,13 +1244,15 @@ $('pane').addEventListener('click', e => {
     hud(); renderPane(); refresh(); saveGame(); return;
   }
   const pv = e.target.closest('[data-pv]');
-  if (pv) { audio(); const t = TY[pv.dataset.pv]; preview({ ty: t.id, c: pv.dataset.c || t.colors[0], slot: 4 }); return; }
+  if (pv) { audio(); const t = TY[pv.dataset.pv]; preview({ ty: t.id, c: SEL[t.id] || t.colors[0], slot: 4 }); return; }
   const add = e.target.closest('[data-add]');
   if (add) { addCue(add.dataset.add, add.dataset.c); return; }
   const del = e.target.closest('[data-del]');
   if (del) { const q = S.plan.find(q => q.id === +del.dataset.del); if (q) { S.plan.splice(S.plan.indexOf(q), 1); const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; renderPane(); refresh(); saveGame(); } return; }
   const pq = e.target.closest('[data-pq]');
   if (pq) { const q = S.plan.find(q => q.id === +pq.dataset.pq); if (q) preview(q); return; }
+  const ai = e.target.closest('[data-ai]');
+  if (ai) { audio(); ai.dataset.ai === 'cart' ? aiCart() : ai.dataset.ai === 'auto' ? aiBuy() : aiPlan(); return; }
   const tool = e.target.closest('[data-tool]');
   if (tool) { tools[tool.dataset.tool](); return; }
 });
@@ -1119,6 +1290,7 @@ function renderPlan() {
   h += `<div class="sec">Stoc (apasă ca să pui în plan)</div>`;
   h += st.length ? `<div class="stock">${st.map(s => `<button data-add="${s.ty}" data-c="${s.c}"><i style="${dot(s.c)}"></i>${icon(TY[s.ty])} ${TY[s.ty].n} ×${s.n}</button>`).join('')}</div>`
     : `<div class="empty">Stocul e gol. Cumpără artificii din 🛒 Magazin.</div>`;
+  h += `<button class="aib" data-ai="plan">🤖 Aranjează AI: pune stocul pe rampe, cu timere</button>`;
   h += `<div class="tools">${st.length ? '<button data-tool="all">➕ Pune tot stocul</button>' : ''}${S.plan.length > 1 ? '<button data-tool="spread">📐 Întinde pe durată</button>' : ''}${S.plan.length ? '<button data-tool="clear">↩️ Golește planul</button>' : ''}</div>`;
   h += `<div class="sec">Ordinea focurilor</div>`;
   if (!S.plan.length) h += `<div class="empty">Nimic în plan. Fiecare foc primește o rampă (1–10) și secunda la care se aprinde.</div>`;
@@ -1140,7 +1312,7 @@ $('pane').addEventListener('input', e => {
   else q.slot = +e.target.value;
   refresh(); saveGame();
 });
-$('pane').addEventListener('change', e => { if (e.target.dataset.t) { S.plan.sort((a, b) => a.t - b.t); renderPane(); } });
+$('pane').addEventListener('change', e => { if (e.target.dataset.cqi) { setCart(e.target.dataset.cqi, +e.target.value); renderPane(); return; } if (e.target.dataset.t) { S.plan.sort((a, b) => a.t - b.t); renderPane(); } });
 // tastele din câmpuri nu trebuie să ajungă la joc
 $('pane').addEventListener('keydown', e => e.stopPropagation());
 
@@ -1187,6 +1359,8 @@ function renderRacks() {
 
 function preview(q) {
   if (S.mode === 'show') return;
+  // pe telefon panoul acoperă cerul: trecem pe scenă ca să se vadă
+  if (isMob()) { setM('scene'); if (S.view !== 'public') $('bView').click(); toast('👁 ' + TY[q.ty].n + ' · apasă 🛒 Magazin ca să te întorci', 2.2); }
   launch({ ty: q.ty, c: q.c, slot: q.slot ?? 4 });
   if (S.view !== 'public') toast('👁 Previzualizare: ' + TY[q.ty].n, 1.4);
 }
@@ -1294,7 +1468,7 @@ function newRound() {
     S.money += S.client.avans;
   }
   S.mode = 'plan'; document.body.classList.remove('showing');
-  hidePanel(); hud(); setTab('shop'); refresh(); saveGame();
+  hidePanel(); hud(); setTab('shop'); setM('client'); refresh(); saveGame();
   const c = S.client;
   showPanel(`<h2>${c.av} Client nou</h2>
     <p style="text-align:center;font-size:17px"><b>${c.name}</b><br><span style="opacity:.75">${c.who}:</span> „${c.say}”</p>
@@ -1302,7 +1476,7 @@ function newRound() {
     <div class="stats"><div>Onorariu (dacă sunt mulțumiți 100%)<b>${lei(c.fee)}</b></div><div>Bugetul tău${c.avans ? ' (cu avans)' : ''}<b>${lei(S.money)}</b></div></div>
     ${c.avans ? `<p style="text-align:center">Clientul îți dă un avans de <b>${lei(c.avans)}</b>, care se scade din plată.</p>` : ''}
     <button class="go" id="bOk">Hai la cumpărături 🛒</button>`);
-  $('bOk').onclick = hidePanel;
+  $('bOk').onclick = () => { hidePanel(); if (isMob()) setM('shop'); };
 }
 
 function showPanel(h) { $('panel').innerHTML = h; $('overlay').classList.add('show'); }
@@ -1311,7 +1485,7 @@ function help(first) {
   showPanel(`<h1>🎆 Fireworks</h1>
     <p>Ești pirotehnist. Fiecare client îți spune ce așteaptă publicul de la spectacol: culori, forme, înălțime, cât să țină, un final grandios…</p>
     <ol>
-      <li><b>🛒 Magazin</b>: cumperi artificii din bugetul tău, alegând culoarea. Cu 👁 vezi cum arată, fără să plătești.</li>
+      <li><b>🛒 Magazin</b>: alegi culoarea, pui cantitatea în coș cu <b>+ / −</b> și apeși <b>💳 Plătește</b>. Cu 👁 vezi cum arată, fără să plătești.</li>
       <li><b>🧨 Plan</b>: pui fiecare artificiu pe o rampă (1–10) și setezi secunda la care se aprinde. Bomba urcă câteva secunde și abia apoi explodează. Graficul îți arată când și cât de sus.</li>
       <li><b>🎆 Pornește spectacolul</b> și privește-l de jos, din mijlocul publicului. Trage cu mouse-ul sau cu degetul ca să te uiți în jur.</li>
       <li>Ești plătit după cât de mulțumit e clientul. 95%+ aduce și bacșiș. Ce n-ai folosit rămâne în stoc.</li>
@@ -1364,7 +1538,7 @@ function frame() {
 const had = loadSave();
 $('bSound').textContent = S.sound ? '🔊' : '🔇';
 S.mode = 'plan';
-if (had) { hud(); setTab('shop'); refresh(); }
+if (had) { hud(); setTab('shop'); setM('client'); refresh(); }
 else hud();
 help(true);
 if (had) $('bGo').textContent = 'Continuă';
