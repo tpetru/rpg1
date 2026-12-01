@@ -582,7 +582,7 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 60
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.3, 0.6, 0.3);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.45, 0.65, 0.28);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -709,7 +709,9 @@ const pOut = new Float32Array(MAXP * 3), pSz = new Float32Array(MAXP), pSzOut = 
 const pLife = new Float32Array(MAXP), pMax = new Float32Array(MAXP), pDrag = new Float32Array(MAXP), pEmit = new Float32Array(MAXP), pAcc = new Float32Array(MAXP);
 const pSplit = new Float32Array(MAXP), pGrav = new Float32Array(MAXP), pTl = new Float32Array(MAXP);
 const pFl = new Uint8Array(MAXP);
-const F_FLICK = 1, F_TRAIL = 2, F_HOT = 4, F_SPARK = 8;
+const pC2 = new Float32Array(MAXP * 3), pChg = new Float32Array(MAXP);
+const F_FLICK = 1, F_TRAIL = 2, F_HOT = 4, F_SPARK = 8, F_GLIT = 16, F_POP = 32;
+let popN = 0; const popPos = new THREE.Vector3();
 let PN = 0;
 const pGeo = new THREE.BufferGeometry();
 const aPos = new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage);
@@ -738,7 +740,7 @@ function spawn(x, y, z, vx, vy, vz, r, g, b, life, size, drag, emit, flags, tr, 
   pCol[i3] = r; pCol[i3 + 1] = g; pCol[i3 + 2] = b;
   pTc[i3] = tr ?? r; pTc[i3 + 1] = tg ?? g; pTc[i3 + 2] = tb ?? b;
   pLife[i] = pMax[i] = life; pSz[i] = size; pDrag[i] = drag; pEmit[i] = emit || 0; pAcc[i] = Math.random();
-  pFl[i] = flags || 0; pTl[i] = tl || 0.7; pGrav[i] = grav ?? 1; pSplit[i] = split || 0;
+  pFl[i] = flags || 0; pTl[i] = tl || 0.7; pGrav[i] = grav ?? 1; pSplit[i] = split || 0; pChg[i] = 0;
   return i;
 }
 function kill(i) {
@@ -746,13 +748,22 @@ function kill(i) {
   const i3 = i * 3, j3 = j * 3;
   for (let k = 0; k < 3; k++) { pPos[i3 + k] = pPos[j3 + k]; pVel[i3 + k] = pVel[j3 + k]; pCol[i3 + k] = pCol[j3 + k]; pTc[i3 + k] = pTc[j3 + k]; }
   pLife[i] = pLife[j]; pMax[i] = pMax[j]; pSz[i] = pSz[j]; pDrag[i] = pDrag[j]; pEmit[i] = pEmit[j]; pAcc[i] = pAcc[j];
-  pFl[i] = pFl[j]; pTl[i] = pTl[j]; pGrav[i] = pGrav[j]; pSplit[i] = pSplit[j];
+  pFl[i] = pFl[j]; pTl[i] = pTl[j]; pGrav[i] = pGrav[j]; pSplit[i] = pSplit[j]; pChg[i] = pChg[j];
+  pC2[i3] = pC2[j3]; pC2[i3 + 1] = pC2[j3 + 1]; pC2[i3 + 2] = pC2[j3 + 2];
 }
 function updateParticles(dt) {
   for (let i = 0; i < PN; i++) {
     const i3 = i * 3;
     pLife[i] -= dt;
-    if (pLife[i] <= 0) { kill(i); i--; continue; }
+    if (pLife[i] <= 0) {
+      // pocnitoare: steaua se termină cu un mic pocnet alb
+      if (pFl[i] & F_POP) {
+        const x = pPos[i3], y = pPos[i3 + 1], z = pPos[i3 + 2];
+        for (let k = 0; k < 7; k++) { const a = Math.random() * 6.283, e = rr(-1, 1), v = rr(6, 13), q = Math.sqrt(1 - e * e); spawn(x, y, z, Math.cos(a) * q * v, e * v, Math.sin(a) * q * v, 1, .97, .9, rr(0.08, 0.2), 1.1, 3, 0, F_SPARK); }
+        popN++; popPos.set(x, y, z);
+      }
+      kill(i); i--; continue;
+    }
     // crossette: steaua se rupe în 4
     if (pSplit[i] > 0) {
       pSplit[i] -= dt;
@@ -765,7 +776,7 @@ function updateParticles(dt) {
         const v0 = 22;
         for (let k = 0; k < 4; k++) {
           const a = k * Math.PI / 2, dx = u.x * Math.cos(a) + w.x * Math.sin(a), dy = u.y * Math.cos(a) + w.y * Math.sin(a), dz = u.z * Math.cos(a) + w.z * Math.sin(a);
-          spawn(pPos[i3], pPos[i3 + 1], pPos[i3 + 2], vx * .3 + dx * v0, vy * .3 + dy * v0, vz * .3 + dz * v0, pCol[i3], pCol[i3 + 1], pCol[i3 + 2], rr(1.1, 1.5), 1.6, 1.8, 30, F_HOT, pTc[i3], pTc[i3 + 1], pTc[i3 + 2], 0.5, 1);
+          spawn(pPos[i3], pPos[i3 + 1], pPos[i3 + 2], vx * .3 + dx * v0, vy * .3 + dy * v0, vz * .3 + dz * v0, pCol[i3], pCol[i3 + 1], pCol[i3 + 2], rr(1.1, 1.5), 1.6, 1.8, 30, F_HOT | (Math.random() < 0.5 ? F_POP : 0), pTc[i3], pTc[i3 + 1], pTc[i3 + 2], 0.5, 1);
         }
         kill(i); i--; continue;
       }
@@ -776,6 +787,10 @@ function updateParticles(dt) {
     if (pPos[i3 + 1] < 0.3) { pPos[i3 + 1] = 0.3; pVel[i3 + 1] *= -0.2; }
     const a = pLife[i] / pMax[i], age = pMax[i] - pLife[i];
     const fl = pFl[i];
+    // sclipici la final: steaua lasă în urmă scântei mici care clipesc
+    if (fl & F_GLIT && a < 0.5 && Math.random() < dt * 55) {
+      spawn(pPos[i3], pPos[i3 + 1], pPos[i3 + 2], rr(-1.5, 1.5), rr(-1.5, 0.5), rr(-1.5, 1.5), 1, .9, .7, rr(0.4, 0.9), pSz[i] * 0.5, 1.5, 0, F_TRAIL | F_FLICK, 0, 0, 0, 0, 0.35);
+    }
     // dâre: fiecare stea lasă în urmă scântei care se sting
     if (pEmit[i] > 0) {
       pAcc[i] += pEmit[i] * dt * Math.min(1, a * 3);
@@ -786,6 +801,8 @@ function updateParticles(dt) {
       }
     }
     let br, r = pCol[i3], g = pCol[i3 + 1], b = pCol[i3 + 2];
+    // stele care își schimbă culoarea la jumătatea vieții (cu o scurtă trecere)
+    if (pChg[i] > 0 && a < pChg[i] + 0.06) { const m = clamp((pChg[i] + 0.06 - a) / 0.12, 0, 1); r += (pC2[i3] - r) * m; g += (pC2[i3 + 1] - g) * m; b += (pC2[i3 + 2] - b) * m; }
     if (fl & F_TRAIL) {
       br = Math.pow(a, 1.6) * 0.75;
       // se răcește spre portocaliu
@@ -801,6 +818,7 @@ function updateParticles(dt) {
     pOut[i3] = r * br; pOut[i3 + 1] = g * br; pOut[i3 + 2] = b * br;
     pSzOut[i] = pSz[i] * (fl & F_TRAIL ? 0.6 + a * 0.4 : 1);
   }
+  if (popN) { sCrackle(popPos, 0.25, Math.min(14, popN)); popN = 0; }
   pGeo.setDrawRange(0, PN);
   aPos.needsUpdate = aCol.needsUpdate = aSz.needsUpdate = true;
 }
@@ -901,6 +919,13 @@ function sLaunch(p) {
   const t = AC.currentTime + delayOf(p), v = clamp(200 / p.distanceTo(camPos()), 0.15, 1);
   thump(t, 110, 0.25, v * 0.5); noise(t, 0.35, 900, 200, v * 0.35);
 }
+function sWhistle(p, T) {
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime + delayOf(p), v = clamp(200 / p.distanceTo(camPos()), 0.1, 0.8) * 0.12;
+  const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(rr(900, 1300), t); o.frequency.exponentialRampToValueAtTime(rr(2600, 3400), t + T * 0.9);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.15); g.gain.setValueAtTime(v, t + T * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + T);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + T + 0.05);
+}
 function sCrackle(p, dur, n) {
   if (!AC || !S.sound) return;
   const t0 = AC.currentTime + delayOf(p) + 0.3, v = clamp(220 / p.distanceTo(camPos()), 0.15, 1) * 0.35;
@@ -930,7 +955,8 @@ function launch(q, delayT = 0) {
   if (ty.kind === 'cake') {
     for (let i = 0; i < ty.shots; i++) {
       const fan = ((i % 7) / 6 - 0.5) * 0.5;
-      shells.push({ at: simT + i * ty.dur / ty.shots, x: p.x, z: p.z, h: ty.h * rr(0.9, 1.05), tilt: fan, shape: 'mic', c: COL[pick(PAL)].rgb, cal: 50, small: true });
+      const comet = i % 3 === 2;
+      shells.push({ at: simT + i * ty.dur / ty.shots, x: p.x, z: p.z, h: ty.h * rr(0.9, 1.05) * (comet ? 1.1 : 1), tilt: fan * (comet ? 1.8 : 1), shape: comet ? 'cometa' : 'mic', comet, c: COL[pick(PAL)].rgb, cal: 50, small: true });
     }
     return;
   }
@@ -945,14 +971,17 @@ function updateShells(dt) {
       s.y = 1.2; s.pos = new THREE.Vector3(s.x, 1.2, s.z);
       spawn(s.x, 1.5, s.z, 0, 3, 0, 1, .7, .3, 0.25, 3, 2, 0, F_HOT);
       if (!s.small || Math.random() < 0.3) sLaunch(s.pos);
+      if (!s.small && Math.random() < 0.3) sWhistle(s.pos, s.T);
       flash(s.pos, [1, .6, .3], s.small ? 1.2 : 3, 14);
     }
     s.t += dt;
     const t = Math.min(s.t, s.T);
     s.pos.set(s.x + s.vx * t, 1.2 + s.vy * t - 0.5 * G * t * t, s.z);
     // dâra de urcare (scânteie aurie)
-    const n = s.small ? 1 : 3;
-    for (let k = 0; k < n; k++) spawn(s.pos.x + rr(-.2, .2), s.pos.y - rr(0, 1.5), s.pos.z, rr(-1, 1), rr(-4, -1), rr(-1, 1), 1, .55, .2, rr(0.3, 0.7), s.small ? 0.5 : 0.8, 2, 0, F_SPARK);
+    const n = s.comet ? 5 : s.small ? 1 : 4;
+    for (let k = 0; k < n; k++) spawn(s.pos.x + rr(-.2, .2), s.pos.y - rr(0, 1.5), s.pos.z, rr(-1, 1), rr(-4, -1), rr(-1, 1), 1, .55, .2, rr(0.3, s.comet ? 1.0 : 0.7), s.small ? 0.6 : 0.9, 2, 0, F_SPARK | (Math.random() < 0.3 ? F_FLICK : 0));
+    // capul strălucitor al bombei care urcă
+    if (!s.small || s.comet) spawn(s.pos.x, s.pos.y, s.pos.z, 0, 0, 0, 1, .8, .5, 0.05, s.comet ? 2.2 : 1.8, 1, 0, 0);
     if (s.t >= s.T) { burst(s); shells.splice(i, 1); }
   }
   for (let i = fountains.length - 1; i >= 0; i--) {
@@ -969,8 +998,12 @@ function updateShells(dt) {
 }
 function star(p, dir, v0, c, o) {
   const tc = o.tc || c;
-  return spawn(p.x, p.y, p.z, dir.x * v0, dir.y * v0, dir.z * v0, c[0], c[1], c[2], o.life * rr(0.85, 1.1), o.size, o.drag, o.emit, (o.flags ?? F_HOT), tc[0], tc[1], tc[2], o.tl, o.grav ?? 1, o.split);
+  const i = spawn(p.x, p.y, p.z, dir.x * v0, dir.y * v0, dir.z * v0, c[0], c[1], c[2], o.life * rr(0.85, 1.1), o.size, o.drag, o.emit, (o.flags ?? F_HOT), tc[0], tc[1], tc[2], o.tl, o.grav ?? 1, o.split);
+  if (i >= 0 && o.c2) { pChg[i] = o.chg || 0.5; pC2[i * 3] = o.c2[0]; pC2[i * 3 + 1] = o.c2[1]; pC2[i * 3 + 2] = o.c2[2]; }
+  return i;
 }
+const otherCol = c => { const opts = PAL.map(k => COL[k].rgb).filter(x => Math.abs(x[0] - c[0]) + Math.abs(x[1] - c[1]) + Math.abs(x[2] - c[2]) > 0.6); return pick(opts); };
+const WHITE = [1, .97, .92], GOLD = [1, .6, .2];
 function burst(s) {
   const p = s.pos.clone(), cal = s.cal, c = s.c;
   const N = s.small ? 34 : calN[cal], R = s.small ? 15 : calR[cal];
@@ -979,11 +1012,30 @@ function burst(s) {
   const fib = (i, n) => { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V.set(Math.cos(a) * r, y, Math.sin(a) * r); };
   const jitter = (v, j) => v.set(v.x + rr(-j, j), v.y + rr(-j, j), v.z + rr(-j, j)).normalize();
   const shape = s.shape;
-  if (shape === 'bujor' || shape === 'mic') {
-    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.08), base * rr(0.92, 1.04), tint(c), { life: s.small ? 1.5 : rr(1.9, 2.5), size: s.small ? 1.4 : (cal >= 150 ? 2.6 : 2.0), drag, emit: s.small ? 8 : 16, tl: 0.32 });
+  if (shape === 'cometa') {
+    // baterie: coroană mică aurie cu pocnitori
+    for (let i = 0; i < 26; i++) star(p, jitter(fib(i, 26), 0.15), 13 * drag * rr(0.85, 1.05), GOLD, { life: rr(1.3, 1.8), size: 1.3, drag, emit: 26, tl: 0.6, tc: GOLD, flags: F_HOT | F_POP });
+  } else if (shape === 'mic') {
+    const c2 = otherCol(c);
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.08), base * rr(0.92, 1.04), tint(c), { life: 1.6, size: 1.5, drag, emit: 8, tl: 0.32, c2, chg: 0.45 });
+  } else if (shape === 'bujor' && cal >= 150) {
+    // bomba gigant: coroană de brocart aurie care atârnă + bujor colorat + miez
+    const n = Math.floor(N * 0.45);
+    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.06), base * 1.05 * rr(0.95, 1.03), GOLD, { life: rr(4.2, 5.2), size: 2.2, drag: 2.0, emit: 38, tl: rr(1.6, 2.4), tc: [1, .5, .15], grav: 0.85, flags: F_HOT | F_GLIT });
+    for (let i = 0; i < N - n; i++) star(p, jitter(fib(i, N - n), 0.08), base * 0.72 * rr(0.95, 1.03), tint(c), { life: rr(2.4, 3.0), size: 2.4, drag, emit: 14, tl: 0.35, c2: otherCol(c), chg: 0.45 });
+    const pc = otherCol(c);
+    for (let i = 0; i < 70; i++) star(p, jitter(fib(i, 70), 0.1), base * 0.34, pc, { life: rr(2.0, 2.4), size: 2.0, drag, emit: 6, tl: 0.3, c2: WHITE, chg: 0.35 });
+    sCrackle(p, 5, 60);
+  } else if (shape === 'bujor') {
+    // bujor: uneori își schimbă culoarea, uneori are miez de altă culoare, uneori termină cu sclipici
+    const mode = s.seed ?? Math.floor(Math.random() * 3);
+    const c2 = otherCol(c), glit = mode === 2 ? F_GLIT : 0;
+    const n = cal >= 100 ? Math.floor(N * 0.72) : N;
+    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.07), base * rr(0.94, 1.03), tint(c), { life: rr(2.0, 2.6), size: 2.0, drag, emit: 16, tl: 0.32, flags: F_HOT | glit, c2: mode === 0 ? c2 : null, chg: 0.5 });
+    if (cal >= 100) for (let i = 0; i < N - n; i++) star(p, jitter(fib(i, N - n), 0.1), base * 0.45, mode === 1 ? WHITE : c2, { life: rr(1.6, 2.0), size: 1.7, drag, emit: 8, tl: 0.3 });
   } else if (shape === 'crizantema') {
     const warm = [1, .7, .35];
-    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.07), base * rr(0.92, 1.04), tint(c), { life: rr(2.2, 2.9), size: 1.8, drag, emit: 45, tl: 0.8, tc: [(c[0] + warm[0]) / 2, (c[1] + warm[1]) / 2, (c[2] + warm[2]) / 2] });
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.07), base * rr(0.92, 1.04), tint(c), { life: rr(2.4, 3.1), size: 1.9, drag, emit: 50, tl: 0.9, tc: [(c[0] + warm[0]) / 2, (c[1] + warm[1]) / 2, (c[2] + warm[2]) / 2], flags: F_HOT | F_GLIT, c2: WHITE, chg: 0.3 });
   } else if (shape === 'inel' || shape === 'inima' || shape === 'stea') {
     const { ux, uz } = camBasis();
     const roll = shape === 'inel' ? rr(-0.6, 0.6) : rr(-0.12, 0.12);
@@ -1011,12 +1063,14 @@ function burst(s) {
       const [x, y] = raw[j], xr = x * cr - y * sr, yr = x * sr + y * cr;
       pts.push(new THREE.Vector3(xr * ux, yr, xr * uz));
     }
-    for (const d of pts) { const v = d.length(); star(p, d.clone().normalize(), base * v * rr(0.98, 1.02), tint(c, .04), { life: rr(2.0, 2.4), size: 2.1, drag, emit: 12, tl: 0.3 }); }
+    for (const d of pts) { const v = d.length(); star(p, d.clone().normalize(), base * v * rr(0.98, 1.02), tint(c, .04), { life: rr(2.1, 2.5), size: 2.2, drag, emit: 14, tl: 0.32, flags: F_HOT | F_GLIT }); }
+    // inelul are un al doilea inel, mai mic, de altă culoare
+    if (shape === 'inel') { const c2 = otherCol(c); for (const d of pts) if (Math.random() < 0.7) star(p, d.clone().normalize(), base * 0.55, c2, { life: rr(1.9, 2.2), size: 1.8, drag, emit: 8, tl: 0.3 }); }
     // câteva stele în mijloc (pistil)
     for (let i = 0; i < 18; i++) star(p, jitter(fib(i, 18), 0.1), base * 0.22, [1, .85, .6], { life: 1.4, size: 0.9, drag, emit: 0 });
   } else if (shape === 'salcie') {
     const n = Math.floor(N * 0.65), gold = [1, .62, .22];
-    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.08), R * 2.7 * rr(0.9, 1.05), gold, { life: rr(4.8, 6.2), size: 1.7, drag: 2.7, emit: 34, tl: rr(1.8, 2.8), tc: [1, .55, .18], grav: 0.9, flags: F_HOT | F_SPARK });
+    for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.08), R * 2.7 * rr(0.9, 1.05), gold, { life: rr(4.8, 6.2), size: 1.8, drag: 2.7, emit: 38, tl: rr(2.0, 3.0), tc: [1, .55, .18], grav: 0.9, flags: F_HOT | F_SPARK | F_GLIT | (Math.random() < 0.45 ? F_POP : 0) });
     sCrackle(p, 4, 30);
   } else if (shape === 'palmier') {
     const arms = ri(7, 9);
@@ -1032,7 +1086,7 @@ function burst(s) {
     for (let i = 0; i < n; i++) star(p, jitter(fib(i, n), 0.1), base * 0.85, tint(c), { life: 3, size: 2.0, drag, emit: 26, tl: 0.5, split: rr(0.75, 0.95) });
     sCrackle(p, 1.4, 14);
   } else if (shape === 'sclipici') {
-    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.1), base * rr(0.9, 1.05), c, { life: rr(2.6, 3.4), size: 1.8, drag, emit: 14, tl: 0.9, flags: F_FLICK });
+    for (let i = 0; i < N; i++) star(p, jitter(fib(i, N), 0.1), base * rr(0.9, 1.05), c, { life: rr(2.6, 3.4), size: 1.9, drag, emit: 18, tl: 1.0, flags: F_FLICK | (Math.random() < 0.3 ? F_POP : 0) });
     sCrackle(p, 3, 45);
   } else if (shape === 'salut') {
     star(p, new THREE.Vector3(0, 1, 0), 0, [1, 1, 1], { life: 0.12, size: 30, drag: 1, emit: 0, flags: 0 });
