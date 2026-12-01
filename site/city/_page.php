@@ -428,7 +428,7 @@ $cityMode = ($cityMode ?? 'view') === 'admin' ? 'admin' : 'view';
 </style>
 </head>
 <body class="mode-<?= $cityMode ?>">
-<script src="https://games.no-santos.com/games/topbar.js"></script>
+<script src="https://games.no-santos.com/games/topbar.js?v=20261201"></script>
 <canvas id="game"></canvas>
 
 <div class="panel" id="statsPanel">
