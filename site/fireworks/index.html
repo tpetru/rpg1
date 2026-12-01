@@ -100,6 +100,7 @@
   .cartEmpty { font-size: 12.5px; opacity: .6; padding: 4px 2px 8px; }
   .aib { display: block; width: 100%; margin-top: 7px; padding: 10px; font-weight: 800; font-size: 14px; background: linear-gradient(90deg, #2b6cd6, #6b2a8f); }
   .aib:hover { filter: brightness(1.15); }
+  .aib.auto { background: linear-gradient(90deg, #1f7a3a, #2b9a6a); font-size: 15px; padding: 12px; }
   .shopHelp { font-size: 12.5px; line-height: 1.45; background: rgba(107,42,143,.35); border-radius: 10px; padding: 7px 10px; }
   .pv { background: rgba(255,255,255,.08); width: 30px; height: 30px; font-size: 15px; flex: none; }
   .pv:hover { background: rgba(255,255,255,.18); }
@@ -1142,7 +1143,8 @@ const stepper = (k, n, cls = '') => `<span class="step ${cls}"><button data-cq="
 function renderShop() {
   const groups = [['Bombe (explodează sus)', TYPES.filter(t => !t.kind)], ['Baterii și fântâni', TYPES.filter(t => t.kind)]];
   let h = '<div class="shopHelp">Alege <b>culoarea</b>, pune cantitatea cu <b>+ / −</b> în coș, apoi apasă <b>💳 Plătește</b> jos. Ce cumperi ajunge în stoc, de unde îl pui în <b>🧨 Plan</b>.</div>' +
-    '<button class="aib" data-ai="cart">🤖 Coș AI: pune în coș ce lipsește pentru client</button>';
+    '<button class="aib auto" data-ai="auto">⚡ Cumpără automat tot ce trebuie pentru client</button>' +
+    '<button class="aib" data-ai="cart">🤖 Coș AI: doar pune în coș, plătești tu</button>';
   for (const [title, list] of groups) {
     h += `<div class="sec">${title}</div>`;
     for (const t of list) {
@@ -1182,6 +1184,15 @@ function aiCart() {
   for (const [k, v] of Object.entries(need)) { const m = v - (have[k] || 0); if (m > 0) { S.cart[k] = m; n += m; } }
   saveGame(); $('cart').classList.add('open'); renderPane();
   toast(n ? `🤖 Am pus în coș ${n} artificii (${lei(cartTotal())}). Verifică și apasă 💳 Plătește.` : '🤖 Ai deja tot ce trebuie. Mergi la 🧨 Plan și apasă „Aranjează AI”.', 3);
+}
+function aiBuy() {
+  aiCart();
+  const tot = cartTotal();
+  if (!tot) return;
+  if (tot > S.money) { toast(`💸 Îți lipsesc ${lei(tot - S.money)}. Am lăsat lista în coș; scoate ce nu-ți permiți.`, 3.2); return; }
+  const n = cartLines().reduce((a, l) => a + l.n, 0);
+  checkout();
+  toast(`⚡ Am cumpărat ${n} artificii (${lei(tot)}). În 🧨 Plan apasă „🤖 Aranjează AI” sau pune-le tu.`, 3.2);
 }
 function aiPlan() {
   // tot planul se întoarce în stoc, apoi îl rearanjăm după planul ideal
@@ -1241,7 +1252,7 @@ $('pane').addEventListener('click', e => {
   const pq = e.target.closest('[data-pq]');
   if (pq) { const q = S.plan.find(q => q.id === +pq.dataset.pq); if (q) preview(q); return; }
   const ai = e.target.closest('[data-ai]');
-  if (ai) { audio(); ai.dataset.ai === 'cart' ? aiCart() : aiPlan(); return; }
+  if (ai) { audio(); ai.dataset.ai === 'cart' ? aiCart() : ai.dataset.ai === 'auto' ? aiBuy() : aiPlan(); return; }
   const tool = e.target.closest('[data-tool]');
   if (tool) { tools[tool.dataset.tool](); return; }
 });
