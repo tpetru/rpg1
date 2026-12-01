@@ -64,7 +64,14 @@
   .cbtn i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
   .cbtn em { font-style: normal; background: #6b2a8f; border-radius: 6px; padding: 0 5px; margin-left: 2px; }
   .cbtn:hover { background: rgba(255,255,255,.16); }
-  .cbtn .m { margin-left: 3px; padding: 0 5px; border-radius: 6px; background: rgba(255,80,70,.35); }
+  .cbtn.on { background: rgba(255,255,255,.2); outline: 2px solid #fff; }
+  .buyrow { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 38px; }
+  .buyrow .bb { background: #1f7a3a; padding: 7px 12px; font-weight: 800; font-size: 13.5px; }
+  .buyrow .bb:hover { background: #26944a; }
+  .buyrow .sb { background: rgba(255,80,70,.3); padding: 7px 10px; font-weight: 800; font-size: 13px; }
+  .buyrow .sb:hover { background: rgba(255,80,70,.5); }
+  .buyrow .have { font-size: 12.5px; opacity: .8; margin-left: auto; }
+  .shopHelp { font-size: 12.5px; line-height: 1.45; background: rgba(107,42,143,.35); border-radius: 10px; padding: 7px 10px; }
   .pv { background: rgba(255,255,255,.08); width: 30px; height: 30px; font-size: 15px; flex: none; }
   .pv:hover { background: rgba(255,255,255,.18); }
   .sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; opacity: .6; margin: 10px 2px 6px; }
@@ -1049,21 +1056,26 @@ function renderPane() {
   $('tabs').children[1].textContent = '🧨 Plan' + (n ? ` (${n})` : '');
   if (S.tab === 'shop') renderShop(); else renderPlan();
 }
+const SEL = {};
 function renderShop() {
   const groups = [['Bombe (explodează sus)', TYPES.filter(t => !t.kind)], ['Baterii și fântâni', TYPES.filter(t => t.kind)]];
-  let h = '';
+  let h = '<div class="shopHelp"><b>Cum cumperi:</b> 1) alegi culoarea, 2) apeși <b>🛒 Cumpără</b> (de câte ori vrei), 3) mergi la <b>🧨 Plan</b> și pui artificiile pe rampe.</div>';
   for (const [title, list] of groups) {
     h += `<div class="sec">${title}</div>`;
     for (const t of list) {
+      const sel = SEL[t.id] || t.colors[0], have = S.stock[skey(t.id, sel)] || 0;
       const meta = t.kind === 'fountain' ? `la sol · ${t.dur} s` : t.kind === 'cake' ? `${t.shots} focuri · ${t.dur} s · ${t.h} m` : `${t.cal} mm · ${t.h} m · ${SHAPE[t.shape].icon} ${SHAPE[t.shape].n}`;
       h += `<div class="it"><div class="row"><span class="e">${icon(t)}</span><div class="tx"><b>${t.n}</b><small>${meta}</small><small>${t.desc}</small></div>
         <button class="pv" data-pv="${t.id}" title="Încearcă (nu se consumă)">👁</button><span class="pr">${lei(t.price)}</span></div>
-        <div class="cols">${t.colors.map(c => { const k = S.stock[skey(t.id, c)] || 0; return `<button class="cbtn" data-buy="${t.id}" data-c="${c}" title="Cumpără ${COL[c].n}"><i style="${dot(c)}"></i>${COL[c].n}${k ? `<em>${k}</em><span class="m" data-sell="${t.id}" data-c="${c}" title="Vinde înapoi">−</span>` : ''}</button>`; }).join('')}</div></div>`;
+        <div class="cols">${t.colors.map(c => { const k = S.stock[skey(t.id, c)] || 0; return `<button class="cbtn${c === sel ? ' on' : ''}" data-selc="${t.id}" data-c="${c}" title="Alege culoarea ${COL[c].n}"><i style="${dot(c)}"></i>${COL[c].n}${k ? `<em>${k}</em>` : ''}</button>`; }).join('')}</div>
+        <div class="buyrow"><button class="bb" data-buy="${t.id}" data-c="${sel}">🛒 Cumpără ${t.colors.length > 1 ? COL[sel].n : ''}</button>${have ? `<button class="sb" data-sell="${t.id}" data-c="${sel}" title="Vinde înapoi">− Vinde</button>` : ''}<span class="have">${have ? `ai <b>${have}</b> în stoc` : ''}</span></div></div>`;
     }
   }
   $('pane').innerHTML = h;
 }
 $('pane').addEventListener('click', e => {
+  const sc = e.target.closest('[data-selc]');
+  if (sc) { SEL[sc.dataset.selc] = sc.dataset.c; renderPane(); return; }
   const sell = e.target.closest('[data-sell]');
   if (sell) { e.stopPropagation(); const k = skey(sell.dataset.sell, sell.dataset.c); if (S.stock[k] > 0) { S.stock[k]--; S.money += TY[sell.dataset.sell].price; S.spent -= TY[sell.dataset.sell].price; hud(); renderPane(); refresh(); saveGame(); } return; }
   const buy = e.target.closest('[data-buy]');
@@ -1075,7 +1087,7 @@ $('pane').addEventListener('click', e => {
     hud(); renderPane(); refresh(); saveGame(); return;
   }
   const pv = e.target.closest('[data-pv]');
-  if (pv) { audio(); const t = TY[pv.dataset.pv]; preview({ ty: t.id, c: pv.dataset.c || t.colors[0], slot: 4 }); return; }
+  if (pv) { audio(); const t = TY[pv.dataset.pv]; preview({ ty: t.id, c: SEL[t.id] || t.colors[0], slot: 4 }); return; }
   const add = e.target.closest('[data-add]');
   if (add) { addCue(add.dataset.add, add.dataset.c); return; }
   const del = e.target.closest('[data-del]');
@@ -1311,7 +1323,7 @@ function help(first) {
   showPanel(`<h1>🎆 Fireworks</h1>
     <p>Ești pirotehnist. Fiecare client îți spune ce așteaptă publicul de la spectacol: culori, forme, înălțime, cât să țină, un final grandios…</p>
     <ol>
-      <li><b>🛒 Magazin</b>: cumperi artificii din bugetul tău, alegând culoarea. Cu 👁 vezi cum arată, fără să plătești.</li>
+      <li><b>🛒 Magazin</b>: alegi culoarea și apeși <b>🛒 Cumpără</b>. Banii se scad din buget. Cu 👁 vezi cum arată, fără să plătești.</li>
       <li><b>🧨 Plan</b>: pui fiecare artificiu pe o rampă (1–10) și setezi secunda la care se aprinde. Bomba urcă câteva secunde și abia apoi explodează. Graficul îți arată când și cât de sus.</li>
       <li><b>🎆 Pornește spectacolul</b> și privește-l de jos, din mijlocul publicului. Trage cu mouse-ul sau cu degetul ca să te uiți în jur.</li>
       <li>Ești plătit după cât de mulțumit e clientul. 95%+ aduce și bacșiș. Ce n-ai folosit rămâne în stoc.</li>
