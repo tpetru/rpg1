@@ -98,6 +98,8 @@
   .cl .x { background: rgba(255,80,70,.22); width: 26px; height: 26px; font-size: 12px; }
   .cl b { font-size: 13px; color: #ffd76a; }
   .cartEmpty { font-size: 12.5px; opacity: .6; padding: 4px 2px 8px; }
+  .aib { display: block; width: 100%; margin-top: 7px; padding: 10px; font-weight: 800; font-size: 14px; background: linear-gradient(90deg, #2b6cd6, #6b2a8f); }
+  .aib:hover { filter: brightness(1.15); }
   .shopHelp { font-size: 12.5px; line-height: 1.45; background: rgba(107,42,143,.35); border-radius: 10px; padding: 7px 10px; }
   .pv { background: rgba(255,255,255,.08); width: 30px; height: 30px; font-size: 15px; flex: none; }
   .pv:hover { background: rgba(255,255,255,.18); }
@@ -1044,7 +1046,7 @@ function burst(s) {
 }
 
 // ================= camera =================
-const cam = { th: 0.3, ph: 0.2, r: 125, target: new THREE.Vector3(0, 14, 0), yaw: 0, pitch: 0.3, fov: 62 };
+const cam = { th: 0.18, ph: 0.1, r: 270, target: new THREE.Vector3(0, 80, 0), yaw: 0, pitch: 0.3, fov: 62 };
 function placeCamera() {
   if (S.mode === 'show' || S.view === 'public') {
     camera.position.set(0, QY + 1.72, AUD_Z + 14);
@@ -1054,7 +1056,7 @@ function placeCamera() {
   } else {
     const p = cam.target.clone().add(new THREE.Vector3(Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), Math.cos(cam.th) * Math.cos(cam.ph)).multiplyScalar(cam.r));
     camera.position.copy(p); camera.lookAt(cam.target);
-    if (camera.fov !== 55) { camera.fov = 55; camera.updateProjectionMatrix(); }
+    if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
   }
   pMat.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
@@ -1064,12 +1066,12 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
   if (S.mode === 'show' || S.view === 'public') { cam.yaw = clamp(cam.yaw - dx * 0.0035, -1.2, 1.2); cam.pitch = clamp(cam.pitch + dy * 0.0035, 0.02, 1.25); }
-  else { cam.th = clamp(cam.th - dx * 0.005, -1.1, 1.1); cam.ph = clamp(cam.ph + dy * 0.004, 0.08, 1.2); }
+  else { cam.th = clamp(cam.th - dx * 0.005, -1.1, 1.1); cam.ph = clamp(cam.ph + dy * 0.004, 0.02, 0.6); }
 });
 renderer.domElement.addEventListener('pointerup', () => drag = null);
 renderer.domElement.addEventListener('wheel', e => {
   if (S.mode === 'show' || S.view === 'public') cam.fov = clamp(cam.fov + e.deltaY * 0.03, 30, 80);
-  else cam.r = clamp(cam.r + e.deltaY * 0.2, 80, 420);
+  else cam.r = clamp(cam.r + e.deltaY * 0.2, 150, 450);
 }, { passive: true });
 
 // ================= interfața =================
@@ -1139,7 +1141,8 @@ function setCart(k, n) { S.cart = S.cart || {}; n = clamp(Math.floor(n) || 0, 0,
 const stepper = (k, n, cls = '') => `<span class="step ${cls}"><button data-cq="${k}" data-d="-1" title="Scoate unul">−</button><input type="number" min="0" max="99" value="${n}" data-cqi="${k}"><button class="plus" data-cq="${k}" data-d="1" title="Adaugă unul">+</button></span>`;
 function renderShop() {
   const groups = [['Bombe (explodează sus)', TYPES.filter(t => !t.kind)], ['Baterii și fântâni', TYPES.filter(t => t.kind)]];
-  let h = '<div class="shopHelp">Alege <b>culoarea</b>, pune cantitatea cu <b>+ / −</b> în coș, apoi apasă <b>💳 Plătește</b> jos. Ce cumperi ajunge în stoc, de unde îl pui în <b>🧨 Plan</b>.</div>';
+  let h = '<div class="shopHelp">Alege <b>culoarea</b>, pune cantitatea cu <b>+ / −</b> în coș, apoi apasă <b>💳 Plătește</b> jos. Ce cumperi ajunge în stoc, de unde îl pui în <b>🧨 Plan</b>.</div>' +
+    '<button class="aib" data-ai="cart">🤖 Coș AI: pune în coș ce lipsește pentru client</button>';
   for (const [title, list] of groups) {
     h += `<div class="sec">${title}</div>`;
     for (const t of list) {
@@ -1165,6 +1168,34 @@ function renderCart() {
     <button id="bPay" ${!n || left < 0 ? 'disabled' : ''}>💳 Plătește${n ? ' ' + lei(tot) : ''}</button></div>`;
   $('bPay').onclick = e => { e.stopPropagation(); checkout(); };
   $('cartHead').onclick = () => { el.classList.toggle('open'); renderCart(); };
+}
+// „AI”: planificatorul jocului calculează un plan care mulțumește clientul 100%
+function aiCart() {
+  const sol = autoPlan(S.client.X);
+  const need = {};
+  for (const it of sol.items) { const k = skey(it.ty, it.c); need[k] = (need[k] || 0) + 1; }
+  const have = {};
+  for (const [k, n] of Object.entries(S.stock)) have[k] = (have[k] || 0) + n;
+  for (const q of S.plan) { const k = skey(q.ty, q.c); have[k] = (have[k] || 0) + 1; }
+  S.cart = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(need)) { const m = v - (have[k] || 0); if (m > 0) { S.cart[k] = m; n += m; } }
+  saveGame(); $('cart').classList.add('open'); renderPane();
+  toast(n ? `🤖 Am pus în coș ${n} artificii (${lei(cartTotal())}). Verifică și apasă 💳 Plătește.` : '🤖 Ai deja tot ce trebuie. Mergi la 🧨 Plan și apasă „Aranjează AI”.', 3);
+}
+function aiPlan() {
+  // tot planul se întoarce în stoc, apoi îl rearanjăm după planul ideal
+  for (const q of S.plan) { const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; }
+  S.plan = [];
+  const sol = autoPlan(S.client.X);
+  let miss = 0;
+  for (const q of sol.plan) {
+    const k = skey(q.ty, q.c);
+    if (S.stock[k] > 0) { S.stock[k]--; S.plan.push({ id: S.nextId++, ty: q.ty, c: q.c, slot: q.slot, t: q.t }); } else miss++;
+  }
+  S.plan.sort((a, b) => a.t - b.t);
+  renderPane(); refresh(); saveGame();
+  toast(miss ? `🤖 Am aranjat ce aveai. Lipsesc ${miss} artificii: folosește 🤖 Coș AI în magazin.` : `🤖 Gata! Mulțumire estimată: ${Math.round(cur.total * 100)}%.` + (stockList().length ? ' Restul stocului l-am lăsat deoparte.' : ''), 3);
 }
 function checkout() {
   const L = cartLines(), tot = cartTotal();
@@ -1209,6 +1240,8 @@ $('pane').addEventListener('click', e => {
   if (del) { const q = S.plan.find(q => q.id === +del.dataset.del); if (q) { S.plan.splice(S.plan.indexOf(q), 1); const k = skey(q.ty, q.c); S.stock[k] = (S.stock[k] || 0) + 1; renderPane(); refresh(); saveGame(); } return; }
   const pq = e.target.closest('[data-pq]');
   if (pq) { const q = S.plan.find(q => q.id === +pq.dataset.pq); if (q) preview(q); return; }
+  const ai = e.target.closest('[data-ai]');
+  if (ai) { audio(); ai.dataset.ai === 'cart' ? aiCart() : aiPlan(); return; }
   const tool = e.target.closest('[data-tool]');
   if (tool) { tools[tool.dataset.tool](); return; }
 });
@@ -1246,6 +1279,7 @@ function renderPlan() {
   h += `<div class="sec">Stoc (apasă ca să pui în plan)</div>`;
   h += st.length ? `<div class="stock">${st.map(s => `<button data-add="${s.ty}" data-c="${s.c}"><i style="${dot(s.c)}"></i>${icon(TY[s.ty])} ${TY[s.ty].n} ×${s.n}</button>`).join('')}</div>`
     : `<div class="empty">Stocul e gol. Cumpără artificii din 🛒 Magazin.</div>`;
+  h += `<button class="aib" data-ai="plan">🤖 Aranjează AI: pune stocul pe rampe, cu timere</button>`;
   h += `<div class="tools">${st.length ? '<button data-tool="all">➕ Pune tot stocul</button>' : ''}${S.plan.length > 1 ? '<button data-tool="spread">📐 Întinde pe durată</button>' : ''}${S.plan.length ? '<button data-tool="clear">↩️ Golește planul</button>' : ''}</div>`;
   h += `<div class="sec">Ordinea focurilor</div>`;
   if (!S.plan.length) h += `<div class="empty">Nimic în plan. Fiecare foc primește o rampă (1–10) și secunda la care se aprinde.</div>`;
