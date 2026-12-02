@@ -351,7 +351,7 @@ const TYPES = [
 ];
 const TY = Object.fromEntries(TYPES.map(t => [t.id, t]));
 const icon = ty => ty.kind === 'fountain' ? '⛲' : ty.kind === 'cake' ? '🎇' : SHAPE[ty.shape].icon;
-const rise = h => Math.sqrt(2 * h / G);           // cât urcă bomba până la explozie
+const rise = h => Math.sqrt(2 * h / G) * 0.55;    // cât urcă bomba până la explozie (repede, încetinește spre vârf)
 const calN = { 75: 150, 100: 230, 125: 300, 150: 520 };
 const calR = { 75: 34, 100: 46, 125: 58, 150: 92 };
 
@@ -1154,7 +1154,7 @@ function updateShells(dt) {
     const s = shells[i];
     if (simT < s.at) continue;
     if (!s.live) {
-      s.live = true; s.t = 0; s.T = rise(s.h); s.vy = G * s.T; s.vx = s.tilt * s.vy * 0.5;
+      s.live = true; s.t = 0; s.T = rise(s.h); s.vy = 2 * s.h / s.T; s.dec = s.vy / s.T; s.vx = s.tilt * s.vy * 0.5;
       s.y = 1.2; s.pos = new THREE.Vector3(s.x, 1.2, s.z);
       spawn(s.x, 1.5, s.z, 0, 3, 0, 1, .7, .3, 0.25, 3, 2, 0, F_HOT);
       if (!s.small || Math.random() < 0.3) sLaunch(s.pos);
@@ -1163,12 +1163,13 @@ function updateShells(dt) {
     }
     s.t += dt;
     const t = Math.min(s.t, s.T);
-    s.pos.set(s.x + s.vx * t, 1.2 + s.vy * t - 0.5 * G * t * t, s.z);
+    s.pos.set(s.x + s.vx * t, 1.2 + s.vy * t - 0.5 * s.dec * t * t, s.z);
     // dâra de urcare (scânteie aurie)
-    const n = s.comet ? 5 : s.small ? 1 : 4;
-    for (let k = 0; k < n; k++) spawn(s.pos.x + rr(-.2, .2), s.pos.y - rr(0, 1.5), s.pos.z, rr(-1, 1), rr(-4, -1), rr(-1, 1), 1, .55, .2, rr(0.3, s.comet ? 1.0 : 0.7), s.small ? 0.6 : 0.9, 2, 0, F_SPARK | (Math.random() < 0.3 ? F_FLICK : 0));
+    // dâră subțire: scântei mici, aproape pe linia bombei
+    const n = s.comet ? 4 : s.small ? 1 : 3;
+    for (let k = 0; k < n; k++) spawn(s.pos.x + rr(-.04, .04), s.pos.y - rr(0, 2.5), s.pos.z, rr(-.25, .25), rr(-3, -1), rr(-.25, .25), 1, .55, .2, rr(0.25, s.comet ? 0.8 : 0.55), s.small ? 0.3 : 0.38, 2, 0, F_SPARK | (Math.random() < 0.3 ? F_FLICK : 0));
     // capul strălucitor al bombei care urcă
-    if (!s.small || s.comet) spawn(s.pos.x, s.pos.y, s.pos.z, 0, 0, 0, 1, .8, .5, 0.05, s.comet ? 2.2 : 1.8, 1, 0, 0);
+    if (!s.small || s.comet) spawn(s.pos.x, s.pos.y, s.pos.z, 0, 0, 0, 1, .8, .5, 0.05, s.comet ? 1.1 : 0.85, 1, 0, 0);
     if (s.t >= s.T) { burst(s); shells.splice(i, 1); }
   }
   for (let i = fountains.length - 1; i >= 0; i--) {
