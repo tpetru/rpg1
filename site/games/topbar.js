@@ -1,5 +1,5 @@
 // Bara fixă de sus cu linkuri către toate jocurile (no-santos.com/games/).
-// Se include imediat după <body> cu <script src="/games/topbar.js?v=20261201"></script>.
+// Se include imediat după <body> cu <script src="/games/topbar.js?v=20261202"></script>.
 // Lista jocurilor e aici o singură dată; pagina /games/ o citește din window.NS_GAMES.
 // Seteaza variabila CSS --gb (înălțimea barei) pe <html>, ca jocurile să-și mute HUD-ul sub ea:
 //   #hud { top: calc(12px + var(--gb, 0px)); }
@@ -41,6 +41,10 @@
     '#ns-gbar a.hub{font-weight:800;color:#fff}' +
     '#ns-gbar .sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 4px;flex:none}' +
     '#ns-gbar .s{display:none}' +
+    '#ns-gbar .sp{flex:1 0 8px}' +
+    '#ns-gbar button.rst{position:sticky;right:0;box-shadow:-10px 0 10px 2px rgba(14,16,22,.95);display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:7px;flex:none;cursor:pointer;' +
+    'font:inherit;color:#ffd2cc;background:#4a1f1e;border:1px solid rgba(224,70,60,.7)}' +
+    '#ns-gbar button.rst:hover{background:#7a2a25;color:#fff}' +
     '@media (max-width:560px){#ns-gbar .l{display:none}#ns-gbar .s{display:inline}#ns-gbar a{padding:0 8px}}';
   (document.head || document.documentElement).appendChild(css);
 
@@ -53,12 +57,59 @@
     html += '<a href="' + url(g.href) + '"' + (on ? ' class="on" aria-current="page"' : '') + '>' + g.icon +
       ' <span class="l">' + g.name + '</span><span class="s">' + g.short + '</span></a>';
   });
+  html += '<span class="sp"></span><button type="button" class="rst" title="Șterge tot cache-ul și progresul salvat, apoi pornește jocul de la 0">🔄 <span class="l">Restart everything</span><span class="s">Restart</span></button>';
   bar.innerHTML = html;
   // jocurile ascultă tastatura/pointerul pe window; nu le lăsăm să vadă click-urile din bară
   ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(function (t) {
     bar.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
   });
   bar.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a'); if (a) a.blur(); });
+  bar.querySelector('button.rst').addEventListener('click', function (e) {
+    e.preventDefault(); this.blur();
+    if (!confirm('Restart everything?\n\nȘterg tot cache-ul site-ului și tot progresul salvat (bani, niveluri, setări) la toate jocurile, apoi jocul pornește de la 0.')) return;
+    restartEverything();
+  });
+
+  // Șterge tot ce ține browserul pentru site (localStorage, sessionStorage, cookies, Cache Storage,
+  // service workers, IndexedDB), apoi reîncarcă pagina fără cache.
+  function restartEverything() {
+    var jobs = [];
+    try { localStorage.clear(); } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+    // jocurile pot salva din nou până la reload (timere, pauză la ieșire); de acum nu mai pot scrie
+    try { Storage.prototype.setItem = function () {}; } catch (e) {}
+    try {
+      var parts = location.hostname.split('.'), doms = [''];
+      for (var i = 0; i < parts.length - 1; i++) doms.push('; domain=.' + parts.slice(i).join('.'));
+      var segs = location.pathname.split('/'), paths = ['/'];
+      for (var j = 2; j <= segs.length; j++) paths.push(segs.slice(0, j).join('/') || '/');
+      document.cookie.split(';').forEach(function (c) {
+        var n = c.split('=')[0].trim();
+        if (!n) return;
+        doms.forEach(function (d) { paths.forEach(function (p) {
+          document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=' + p + d;
+        }); });
+      });
+    } catch (e) {}
+    try { if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+    try {
+      if (window.indexedDB && indexedDB.databases) jobs.push(indexedDB.databases().then(function (dbs) {
+        return Promise.all(dbs.map(function (d) { return new Promise(function (ok) {
+          var q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = function () { ok(); };
+        }); }));
+      }));
+    } catch (e) {}
+    var done = false;
+    function go() {
+      if (done) return; done = true;
+      // ?r= nou ca browserul să nu ia pagina din cache-ul HTTP
+      var u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36));
+      location.replace(u.toString());
+    }
+    Promise.all(jobs.map(function (p) { return p.catch(function () {}); })).then(go, go);
+    setTimeout(go, 1500);
+  }
 
   function mount() { document.body.insertBefore(bar, document.body.firstChild); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
