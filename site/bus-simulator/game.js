@@ -1742,11 +1742,15 @@ let carAtlas;
 function carAtlasTex() {
   return ctex(512, 256, (g) => {
     g.fillStyle = '#111'; g.fillRect(0, 0, 512, 256);
-    // janta din aliaj cu 5 spițe duble
-    const c = 128; const gr = g.createRadialGradient(c, c, 10, c, c, 128); gr.addColorStop(0, '#d9dde1'); gr.addColorStop(.8, '#b4bac0'); gr.addColorStop(1, '#8a9096'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, 126, 0, TAU); g.fill();
-    g.fillStyle = '#16181a'; for (let k = 0; k < 10; k++) { const a0 = k / 10 * TAU + .1, a1 = a0 + TAU / 10 - .2; g.beginPath(); g.moveTo(c + Math.cos(a0) * 42, c + Math.sin(a0) * 42); g.arc(c, c, 108, a0, a1); g.lineTo(c + Math.cos(a1) * 42, c + Math.sin(a1) * 42); g.closePath(); g.fill(); }
-    g.strokeStyle = '#e8ebee'; g.lineWidth = 4; g.beginPath(); g.arc(c, c, 118, 0, TAU); g.stroke();
-    g.fillStyle = '#c3c8cd'; g.beginPath(); g.arc(c, c, 40, 0, TAU); g.fill(); g.fillStyle = '#5b6066'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(c + Math.cos(a) * 26, c + Math.sin(a) * 26, 5, 0, TAU); g.fill(); } g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(c, c, 13, 0, TAU); g.fill();
+    // janta din aliaj cu 5 spițe duble (stil BMW): disc închis la culoare, inel exterior, butuc, 5 perechi de spițe
+    const c = 128; g.fillStyle = '#1b1d20'; g.beginPath(); g.arc(c, c, 126, 0, TAU); g.fill();
+    g.strokeStyle = '#cfd3d7'; g.lineWidth = 12; g.beginPath(); g.arc(c, c, 118, 0, TAU); g.stroke(); g.strokeStyle = '#8b9096'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, 111, 0, TAU); g.stroke();
+    g.lineCap = 'butt';
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca;
+      for (const o of [-9, 9]) { g.strokeStyle = '#c9cdd2'; g.lineWidth = 11; g.beginPath(); g.moveTo(c + ca * 36 + nx * o * .55, c + sa * 36 + ny * o * .55); g.lineTo(c + ca * 112 + nx * o * 1.15, c + sa * 112 + ny * o * 1.15); g.stroke();
+        g.strokeStyle = '#eef0f2'; g.lineWidth = 3; g.beginPath(); g.moveTo(c + ca * 38 + nx * (o * .55 - 3), c + sa * 38 + ny * (o * .55 - 3)); g.lineTo(c + ca * 110 + nx * (o * 1.15 - 3), c + sa * 110 + ny * (o * 1.15 - 3)); g.stroke(); } }
+    g.fillStyle = '#b8bdc2'; g.beginPath(); g.arc(c, c, 38, 0, TAU); g.fill(); g.fillStyle = '#4a4f55'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(c + Math.cos(a) * 26, c + Math.sin(a) * 26, 4, 0, TAU); g.fill(); }
+    g.fillStyle = '#1f6fd0'; g.beginPath(); g.arc(c, c, 15, 0, TAU); g.fill(); g.fillStyle = '#e8eaed'; g.beginPath(); g.arc(c, c, 10, 0, TAU); g.fill(); g.fillStyle = '#1f6fd0'; g.fillRect(c - 10, c - 10, 10, 10); g.fillRect(c, c, 10, 10);
     // numere (alb cu bandă albastră UE)
     for (let i = 0; i < 3; i++) { const y = i * 64 + 4; g.fillStyle = '#f2f2ee'; g.fillRect(260, y, 248, 56); g.fillStyle = '#1f3d99'; g.fillRect(260, y, 26, 56); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(273, y + 18, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.fillText('RO', 273, y + 44);
       g.fillStyle = '#111'; g.font = '800 34px "Arial Narrow", system-ui'; g.fillText(`IS ${String(ri(10, 99))} ${String.fromCharCode(65 + ri(0, 25), 65 + ri(0, 25), 65 + ri(0, 25))}`, 398, y + 30); g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(261, y + 1, 246, 54); }
@@ -1757,9 +1761,38 @@ function carAtlasTex() {
 }
 function buildCarGeos() {
   carAtlas = carAtlasTex(); carAtlasMat.map = carAtlas; carAtlasMat.needsUpdate = true; carWheelMat.map = carAtlas; carWheelMat.needsUpdate = true;
-  const ptx = ctex(256, 64, (g, w, h) => { g.fillStyle = '#0d2f78'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3); g.font = '900 40px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLIȚIA', w / 2, h / 2 + 1); });
-  const bl = () => std({ color: 0x0a1a5a, emissive: 0x2a6bff, emissiveIntensity: .25, roughness: .2 });
-  Object.assign(policeMats, { stripe: std({ color: 0x1a4fb5, roughness: .4, metalness: .3 }), bar: std({ color: 0x15171a, roughness: .5 }), txt: std({ map: ptx, roughness: .5 }), blueL: bl(), blueR: bl(), evL: bl(), evR: bl() });
+  // livrea de pe laterale (după mașinile Poliției Române): bandă albastră cu chenar punctat, POLITIA, ovalul 112, dungi galben-fluorescent
+  const PWm = 4.3, SC = 2048 / PWm, PHm = .68, CH = Math.round(PHm * SC), YF = '#d9ef1c';
+  const side = (front) => ctex(2048, CH, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const X = (f) => (front ? f : 1 - f) * w, Y = (py) => (1 - py) * h;   // f: 0 = spate, 1 = față; py: 0 = prag, 1 = linia geamurilor
+    const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([f, py], i) => i ? g.lineTo(X(f), Y(py)) : g.moveTo(X(f), Y(py))); g.closePath(); g.fill(); };
+    poly([[.08, .86], [.905, .86], [.95, .45], [.97, .1], [.9, .3], [.5, .36], [.27, .36], [.12, .2], [.07, .32]], '#1c4fc0');
+    poly([[.075, .86], [.2, .86], [.205, .93], [.075, .93]], '#1c4fc0');
+    poly([[.33, 1], [.79, 1], [.79, .93], [.33, .93]], YF);                       // dunga de pe linia geamurilor
+    poly([[.13, .66], [.285, .58], [.285, .36], [.14, .42]], YF);                  // pana galbenă de pe aripa din spate
+    poly([[.46, .17], [.86, .17], [.86, 0], [.45, 0]], YF);                        // dunga de pe prag
+    poly([[.04, .52], [.075, .55], [.075, .3], [.04, .27]], YF);
+    // chenar punctat (pătrățele alb / albastru închis) sus și jos pe bandă
+    const sq = 15; for (const [py, f0, f1] of [[.855, .2, .85], [.395, .26, .86]]) for (let x = Math.min(X(f0), X(f1)), i = 0; x < Math.max(X(f0), X(f1)); x += sq, i++) { g.fillStyle = i % 2 ? '#ffffff' : '#0b2a74'; g.fillRect(x, Y(py), sq, sq); g.fillStyle = i % 2 ? '#0b2a74' : '#ffffff'; g.fillRect(x, Y(py) + sq, sq, sq * .5); }
+    // POLITIA
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '800 104px "Arial Black", system-ui, sans-serif';
+    const word = 'POLITIA', gap = 24; let tw = 0; for (const ch of word) tw += g.measureText(ch).width + gap; tw -= gap; let tx = X(.61) - tw / 2; g.textAlign = 'left';
+    for (const ch of word) { g.fillText(ch, tx, Y(.62)); tx += g.measureText(ch).width + gap; }
+    // ovalul 112
+    g.textAlign = 'center'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.ellipse(X(.265), Y(.58), 52, 28, 0, 0, TAU); g.stroke(); g.fillStyle = '#fff'; g.font = '800 34px system-ui'; g.fillText('112', X(.265), Y(.58) + 2);
+    // eticheta de pe portiera din față, stema și tricolorul
+    g.fillStyle = '#f4f4f4'; g.fillRect(X(.775) - 20, Y(.63), 40, 52); g.fillStyle = '#3b6fd0'; g.fillRect(X(.775) - 14, Y(.63) + 8, 28, 4); g.fillRect(X(.775) - 14, Y(.63) + 22, 28, 3);
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(X(.29), Y(.965), 11, 0, TAU); g.fill(); g.fillStyle = '#1f4fb0'; g.beginPath(); g.arc(X(.29), Y(.965), 7, 0, TAU); g.fill();
+    const tri = X(.83); g.fillStyle = '#1b3f9e'; g.fillRect(tri - 18, Y(.96), 12, 11); g.fillStyle = '#f6d21a'; g.fillRect(tri - 6, Y(.96), 12, 11); g.fillStyle = '#c4161c'; g.fillRect(tri + 6, Y(.96), 12, 11);
+    // arcadele roților rămân libere
+    g.globalCompositeOperation = 'destination-out'; for (const f of [.198, .807]) { g.beginPath(); g.arc(X(f), Y(.13), .37 * SC, 0, TAU); g.fill(); }
+  });
+  const plateTx = ctex(256, 56, (g, w, h) => { g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f3d99'; g.fillRect(0, 0, 24, h); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(12, 17, 5, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText('RO', 12, 46); g.fillStyle = '#b8141c'; g.font = '800 38px "Arial Narrow", system-ui'; g.fillText('B 061485', 142, 40); g.strokeStyle = '#8a1018'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); });
+  const bl = (red) => red ? std({ color: 0x5a0a0a, emissive: 0xff2a1a, emissiveIntensity: .25, roughness: .2 }) : std({ color: 0x0a1a5a, emissive: 0x2a6bff, emissiveIntensity: .25, roughness: .2 });
+  const dec = (t) => std({ map: t, transparent: true, alphaTest: .12, roughness: .4, metalness: .1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  Object.assign(policeMats, { stripe: std({ color: 0x1c4fc0, roughness: .4, metalness: .3 }), yel: std({ color: 0xd9ef1c, emissive: 0x3a4400, roughness: .4 }), chrome: std({ color: 0xe4e6ea, metalness: 1, roughness: .15 }), bar: std({ color: 0xb9bdc3, roughness: .45, metalness: .5 }),
+    plate: std({ map: plateTx, roughness: .4 }), dec0: dec(side(true)), dec1: dec(side(false)), blueL: bl(), blueR: bl(true), evL: bl(), evR: bl(true) });
   const T = {
     sedan: { L: 4.4, W: 1.75, gc: .17, hb: .9, hf: .78, H: 1.46, r: .31, zf: 1.32, zr: -1.3, cowl: .78, rf: -.05, rr: -1.0, back: -1.62, deck: .96 },
     hatch: { L: 4.06, W: 1.73, gc: .16, hb: .92, hf: .8, H: 1.5, r: .31, zf: 1.27, zr: -1.25, cowl: .86, rf: .02, rr: -1.55, back: -1.96, deck: .92 },
@@ -1769,7 +1802,7 @@ function buildCarGeos() {
   const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true], ['sedan', 0, false, true]];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sc = new THREE.Vector3();
   for (const [type, plateI, taxi, police] of list) {
-    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [], stripe: [], bar: [], blueL: [], blueR: [], txt: [] };
+    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [], stripe: [], bar: [], blueL: [], blueR: [], yel: [], chrome: [], plate: [], dec0: [], dec1: [] };
     const put = (key, geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       let g = geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -1826,19 +1859,32 @@ function buildCarGeos() {
     // roți: anvelope rotunjite + jante (din atlas)
     // numerele și semnul de taxi
     const plate = (z, ry, y) => { const g = new THREE.PlaneGeometry(.52, .115); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, 1 - (plateI * 64 + 4) / 256 - (1 - uv.getY(i)) * 56 / 256); put('atlas', g, 0, y, z, 0, ry, 0); };
-    plate(L / 2 + .012, 0, gc + .38 - .1); plate(-L / 2 - .012, Math.PI, (type === 'sedan' ? P.deck : hb) - .36);
+    if (!police) { plate(L / 2 + .012, 0, gc + .38 - .1); plate(-L / 2 - .012, Math.PI, (type === 'sedan' ? P.deck : hb) - .36); }
     if (taxi) { put('paint', new THREE.BoxGeometry(.5, .04, .18), 0, H + .015, mid); for (const ry of [0, Math.PI]) { const g = new THREE.PlaneGeometry(.46, .11); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, uv.getY(i) * 56 / 256 + 4 / 256); put('atlas', g, 0, H + .09, mid + (ry ? -.051 : .051), 0, ry, 0); }
       put('blk', new THREE.BoxGeometry(.46, .12, .1), 0, H + .09, mid); }
     if (police) {
-      for (const sd of [-1, 1]) {
-        put('stripe', new THREE.BoxGeometry(.012, .13, P.cowl - P.back - .3), sd * (W / 2 + .004), hb - .42, (P.cowl + P.back) / 2 - .05);
-        put('stripe', new THREE.BoxGeometry(.012, .05, P.cowl - P.back - .3), sd * (W / 2 + .004), hb - .54, (P.cowl + P.back) / 2 - .05);
-        put('txt', new THREE.PlaneGeometry(.7, .18), sd * (W / 2 + .012), hb - .1, -.4, 0, sd * Math.PI / 2, 0);
-      }
-      put('stripe', new THREE.BoxGeometry(W * .5, .012, .5), 0, hf + .005, L / 2 - .8);
-      put('bar', new THREE.BoxGeometry(1.1, .05, .32), 0, H + .035, mid);
-      put('blueL', new RoundedBoxGeometry(.5, .11, .28, 2, .04), -.3, H + .09, mid);
-      put('blueR', new RoundedBoxGeometry(.5, .11, .28, 2, .04), .3, H + .09, mid);
+      // livrea: câte un decal pe fiecare lateral (decupat la arcade)
+      for (const sd of [-1, 1]) put(sd < 0 ? 'dec0' : 'dec1', new THREE.PlaneGeometry(4.3, .68), sd * (W / 2 + .006), .22 + .34, 0, 0, sd * Math.PI / 2, 0);
+      // girofar LED jos pe plafon: carcasă gri, lentile albastre (stânga) și roșii (dreapta)
+      const zb = mid + .2;
+      put('bar', new THREE.BoxGeometry(1.0, .04, .26), 0, H + .03, zb);
+      for (const x of [-.38, -.16]) put('blueL', new RoundedBoxGeometry(.2, .07, .22, 2, .025), x, H + .075, zb);
+      for (const x of [.16, .38]) put('blueR', new RoundedBoxGeometry(.2, .07, .22, 2, .025), x, H + .075, zb);
+      put('bar', new THREE.BoxGeometry(.12, .05, .2), 0, H + .075, zb);
+      // grilă dublă (rinichi), cu rama albă
+      for (const sd of [-1, 1]) put('blk', new RoundedBoxGeometry(.3, .17, .05, 2, .035), sd * .17, hf - .2, L / 2 + .02);
+      put('paint', new THREE.BoxGeometry(.03, .2, .05), 0, hf - .2, L / 2 + .022);
+      for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) put('chrome', new THREE.BoxGeometry(.26, .006, .01), sd * .17, hf - .2 - .05 + k * .05, L / 2 + .048);
+      // faruri LED: linie luminoasă de zi deasupra lentilei
+      for (const sd of [-1, 1]) { put('head', new THREE.BoxGeometry(.34, .022, .03), sd * (W / 2 - .3), hf - .05, L / 2 - .035, 0, sd * .12, 0); put('head', new THREE.BoxGeometry(.18, .02, .03), sd * (W / 2 - .3), hf - .19, L / 2 - .045, 0, sd * .12, 0); }
+      // pene albastre și galbene în colțurile barei din față, bandă galbenă pe portbagaj
+      for (const sd of [-1, 1]) { put('yel', new THREE.BoxGeometry(.2, .035, .025), sd * .6, gc + .33, L / 2 + .016, 0, 0, -sd * .32); put('stripe', new THREE.BoxGeometry(.2, .05, .025), sd * .62, gc + .27, L / 2 + .016, 0, 0, -sd * .32); }
+      put('yel', new THREE.BoxGeometry(W * .72, .035, .04), 0, P.deck + .006, -L / 2 + .24);
+      put('stripe', new THREE.BoxGeometry(W * .72, .07, .014), 0, gc + .56, -L / 2 - .004);
+      // eșapament dublu și plăcuțele B
+      for (const sd of [-1, 1]) { const ex = new THREE.CylinderGeometry(.036, .036, .1, 12); put('chrome', ex, sd * .55, gc + .04, -L / 2 - .02, Math.PI / 2, 0, 0); put('blk', new THREE.CylinderGeometry(.027, .027, .105, 10), sd * .55, gc + .04, -L / 2 - .021, Math.PI / 2, 0, 0); }
+      put("plate", new THREE.PlaneGeometry(.52, .113), 0, gc + .38 - .1, L / 2 + .016);
+      put('plate', new THREE.PlaneGeometry(.52, .113), 0, (type === 'sedan' ? P.deck : hb) - .36, -L / 2 - .013, 0, Math.PI, 0);
     }
     const xw = W / 2 - .15, out = { len: L, wid: W, taxi: !!taxi, type, police: !!police, r, wp: [[xw, P.zf, true], [-xw, P.zf, true], [xw, P.zr, false], [-xw, P.zr, false]] };
     for (const k of Object.keys(G)) if (G[k].length) out[k] = mergeGeometries(G[k], false);
@@ -1942,7 +1988,7 @@ function makeCarMesh(geo, color, ev) {
   const g = new THREE.Group();
   const b = new THREE.Mesh(geo.paint, paint); b.castShadow = true; b.receiveShadow = true; g.add(b);
   const L = ev ? policeMats.evL : policeMats.blueL, Rr = ev ? policeMats.evR : policeMats.blueR;
-  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail], ['stripe', policeMats.stripe], ['bar', policeMats.bar], ['blueL', L], ['blueR', Rr], ['txt', policeMats.txt]]) { if (!geo[k]) continue; const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
+  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail], ['stripe', policeMats.stripe], ['yel', policeMats.yel], ['chrome', policeMats.chrome], ['plate', policeMats.plate], ['dec0', policeMats.dec0], ['dec1', policeMats.dec1], ['bar', policeMats.bar], ['blueL', L], ['blueR', Rr]]) { if (!geo[k]) continue; const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
   const wh = [], wg = carWheelGeo(geo.r);
   for (const [x, z, front] of geo.wp) { const piv = new THREE.Group(); piv.position.set(x, geo.r, z); const sp = new THREE.Group(); const m = new THREE.Mesh(wg, carWheelMat); m.castShadow = true; if (x < 0) m.rotation.y = Math.PI; sp.add(m); piv.add(sp); g.add(piv); wh.push({ piv, sp, front }); }
   return { g, wh };
