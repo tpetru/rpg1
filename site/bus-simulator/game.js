@@ -946,6 +946,117 @@ function genTreesLamps() {
   for (const t of TREES) addObst({ k: 'c', x: t.x, z: t.z, r: .45 * t.s });
   for (const l of LAMPS) addObst({ k: 'c', x: l.x, z: l.z, r: .22 });
 }
+// ---------------------------------------------------------------- copac realist (procedural): trunchi cu ramuri + coroană din smocuri de frunze
+const treeWind = { value: 0 };
+function barkTex() {
+  return ctex(128, 256, (g, w, h) => {
+    g.fillStyle = '#5a4c40'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const x = Math.random() * w, y = Math.random() * h, l = 10 + Math.random() * 60; g.strokeStyle = Math.random() < .6 ? 'rgba(30,22,16,.45)' : 'rgba(150,135,115,.25)'; g.lineWidth = .8 + Math.random() * 2.4; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + (Math.random() - .5) * 8, y + l / 3, x + (Math.random() - .5) * 8, y + l * 2 / 3, x + (Math.random() - .5) * 6, y + l); g.stroke(); }
+    noise(g, w, h, 3000, ['rgba(0,0,0,.12)', 'rgba(255,240,220,.06)', 'rgba(70,80,50,.08)'], 1, 3);
+  });
+}
+function leafTex() {
+  return ctex(512, 512, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const rr2 = mulberry32(77);
+    // crenguțe subțiri
+    g.strokeStyle = '#4a3b2c'; g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = rr2() * TAU, l = 120 + rr2() * 110; g.lineWidth = 2 + rr2() * 3; g.beginPath(); g.moveTo(256, 256); g.quadraticCurveTo(256 + Math.cos(a + .4) * l * .5, 256 + Math.sin(a + .4) * l * .5, 256 + Math.cos(a) * l, 256 + Math.sin(a) * l); g.stroke(); }
+    // frunze de tei: inimă lată, vârf scurt, nervură
+    for (let i = 0; i < 150; i++) {
+      const a = rr2() * TAU, d = Math.pow(rr2(), .65) * 215, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, s = 17 + rr2() * 17, rot = rr2() * TAU;
+      const hue = 78 + rr2() * 30, sat = 38 + rr2() * 28, lig = 18 + rr2() * 22 + (d < 120 ? -5 : 4);
+      g.save(); g.translate(x, y); g.rotate(rot); g.scale(s / 20, s / 20);
+      g.fillStyle = `hsl(${hue},${sat}%,${lig}%)`;
+      g.beginPath(); g.moveTo(0, -22); g.bezierCurveTo(14, -18, 20, -2, 13, 10); g.bezierCurveTo(8, 17, 2, 19, 0, 22); g.bezierCurveTo(-2, 19, -8, 17, -13, 10); g.bezierCurveTo(-20, -2, -14, -18, 0, -22); g.fill();
+      g.fillStyle = `hsla(${hue + 8},${sat}%,${lig + 14}%,.55)`; g.beginPath(); g.ellipse(-4, -6, 6, 9, .3, 0, TAU); g.fill();
+      g.strokeStyle = `hsla(${hue},30%,${lig + 22}%,.7)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 22); g.lineTo(0, -18); g.stroke();
+      g.restore();
+    }
+  });
+}
+// un copac: întoarce geometria lemnului și a frunzișului (în metri, scara 1 ≈ 9–10 m înălțime)
+function makeTree(seed) {
+  const r = mulberry32(seed), V = THREE.Vector3;
+  const W = { p: [], n: [], u: [], i: [] }, L = { p: [], n: [], u: [], c: [], i: [] };
+  const tube = (pts, rads, sides) => {
+    const base = W.p.length / 3; let b1 = null, vacc = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const t = (k < pts.length - 1 ? pts[k + 1].clone().sub(pts[k]) : pts[k].clone().sub(pts[k - 1])).normalize();
+      if (!b1) b1 = Math.abs(t.y) < .9 ? new V(0, 1, 0).cross(t).normalize() : new V(1, 0, 0).cross(t).normalize();
+      else b1.sub(t.clone().multiplyScalar(b1.dot(t))).normalize();
+      const b2 = t.clone().cross(b1);
+      if (k) vacc += pts[k].distanceTo(pts[k - 1]) / 1.6;
+      for (let s = 0; s <= sides; s++) {
+        const a = s / sides * TAU, nx = b1.x * Math.cos(a) + b2.x * Math.sin(a), ny = b1.y * Math.cos(a) + b2.y * Math.sin(a), nz = b1.z * Math.cos(a) + b2.z * Math.sin(a);
+        W.p.push(pts[k].x + nx * rads[k], pts[k].y + ny * rads[k], pts[k].z + nz * rads[k]); W.n.push(nx, ny, nz); W.u.push(s / sides * Math.max(1, Math.round(rads[0] * 8)), vacc);
+      }
+      if (k) for (let s = 0; s < sides; s++) { const a0 = base + (k - 1) * (sides + 1) + s, a1 = a0 + sides + 1; W.i.push(a0, a1, a0 + 1, a0 + 1, a1, a1 + 1); }
+    }
+  };
+  const curve = (p0, dir, len, n, up, jit) => { const pts = [p0.clone()]; const d = dir.clone(); for (let k = 1; k <= n; k++) { d.y += up; d.x += (r() - .5) * jit; d.z += (r() - .5) * jit; d.normalize(); pts.push(pts[k - 1].clone().addScaledVector(d, len / n)); } return pts; };
+  const tips = [];
+  // trunchi
+  const lean = new V((r() - .5) * .12, 1, (r() - .5) * .12).normalize(), H = 3.3 + r() * .7;
+  const trunk = curve(new V(0, -.2, 0), lean, H + .2, 4, 0, .06), tr = [.34, .25, .22, .2, .18];
+  tube(trunk, tr, 9);
+  const top = trunk[trunk.length - 1];
+  const leader = curve(top, new V(lean.x, 1, lean.z), 3.6 + r(), 4, 0, .35); tube(leader, [.17, .13, .09, .06, .035], 6); tips.push(leader[4], leader[2]);
+  const CY = H + 2.9, crownC = new V(top.x * 1.4, CY, top.z * 1.4);
+  const nL = 5 + (r() * 2 | 0);
+  for (let i = 0; i < nL; i++) {
+    const a = i / nL * TAU + (r() - .5) * .7, el = .55 + r() * .5, len = 3 + r() * 1.3;
+    const st = trunk[3 + (r() < .4 ? 0 : 1)].clone().lerp(top, r());
+    const pts = curve(st, new V(Math.cos(a) * Math.sin(el + .3), Math.cos(el), Math.sin(a) * Math.sin(el + .3)), len, 4, .12, .3);
+    tube(pts, [.13, .1, .075, .05, .03], 6); tips.push(pts[4]);
+    const nS = 2 + (r() * 2 | 0);
+    for (let j = 0; j < nS; j++) {
+      const k = 1 + (r() * 3 | 0), d = pts[k + 1].clone().sub(pts[k]).normalize();
+      const side = new V(-d.z, 0, d.x).multiplyScalar(r() < .5 ? -1 : 1);
+      const sp = curve(pts[k], d.clone().add(side.multiplyScalar(.8)).add(new V(0, .5, 0)).normalize(), 1.4 + r() * 1.2, 2, .15, .4);
+      tube(sp, [.045, .03, .015], 4); tips.push(sp[2], sp[1].clone().lerp(sp[2], .5));
+    }
+  }
+  // smocuri de frunze: în jurul vârfurilor + umplutură spre marginea coroanei
+  const RX = 3.3, RY = 2.7;
+  const card = (p, sz) => {
+    const out = p.clone().sub(crownC); const dist = Math.hypot(out.x / RX, out.y / RY, out.z / RX); out.normalize();
+    const n = out.clone().multiplyScalar(.7).add(new V(r() - .5, r() - .5 + .25, r() - .5)).normalize();
+    const t1 = Math.abs(n.y) < .95 ? new V(0, 1, 0).cross(n).normalize() : new V(1, 0, 0).cross(n).normalize(), t2 = n.clone().cross(t1);
+    const ang = r() * TAU, ca = Math.cos(ang), sa = Math.sin(ang), A = t1.clone().multiplyScalar(ca).addScaledVector(t2, sa), B = t2.clone().multiplyScalar(ca).addScaledVector(t1, -sa);
+    const sn = out.clone().multiplyScalar(.85).addScaledVector(n, .15).normalize(); // normale „sferice”: lumină moale pe toată coroana
+    const ao = Math.min(1, .5 + .45 * dist + .12 * Math.max(0, (p.y - CY) / RY)), b0 = L.p.length / 3;
+    const tone = .88 + r() * .2;
+    for (const [sx, sy, u, v] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+      L.p.push(p.x + (A.x * sx + B.x * sy) * sz, p.y + (A.y * sx + B.y * sy) * sz, p.z + (A.z * sx + B.z * sy) * sz); L.n.push(sn.x, sn.y, sn.z); L.u.push(u, v);
+      const k2 = ao * tone; L.c.push(k2 * .97, k2, k2 * .93);
+    }
+    L.i.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+  };
+  for (const t of tips) for (let k = 0; k < 4; k++) card(t.clone().add(new V((r() - .5) * 1.4, (r() - .5) * 1.1, (r() - .5) * 1.4)), .8 + r() * .35);
+  for (let k = 0; k < 56; k++) { const a = r() * TAU, e = Math.acos(r() * 1.6 - .6), d = .55 + .45 * Math.pow(r(), .5); card(new V(crownC.x + Math.cos(a) * Math.sin(e) * RX * d, CY + Math.cos(e) * RY * d, crownC.z + Math.sin(a) * Math.sin(e) * RX * d), .85 + r() * .35); }
+  const mk = (o, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); g.setIndex(o.i); return g; };
+  return { wood: mk(W), leaves: mk(L, true) };
+}
+function leafMaterial() {
+  const m = std({ map: leafTex(), vertexColors: true, alphaTest: .5, side: THREE.DoubleSide, roughness: .8, metalness: 0 });
+  m.shadowSide = THREE.DoubleSide;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uWind = treeWind;
+    s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+      float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .23;
+#else
+      float ph = 0.0;
+#endif
+      float sw = max(0.0, position.y - 3.0) * .018;
+      transformed.x += sin(uWind * 1.3 + ph + position.y * .6) * sw + sin(uWind * 3.1 + position.x * 2.0 + ph) * .03;
+      transformed.z += cos(uWind * 1.1 + ph * 1.3) * sw * .7;`);
+    // frunzele se văd la fel din ambele părți (fără normală întoarsă pe spate)
+    s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
+  };
+  return m;
+}
 let lampHeadMat, lampPoolMat;
 const CHUNKS = []; // grupuri instanțiate pe zone de 300 m: frustum culling + ascundere la distanță
 function chunked(list, size = 300) { const m = new Map(); for (const it of list) { const k = Math.floor(it.x / size) + ',' + Math.floor(it.z / size); let a = m.get(k); if (!a) m.set(k, a = []); a.push(it); } return [...m.values()]; }
@@ -958,16 +1069,25 @@ function buildTreesLamps() {
   cg.color('#ffffff').add(ico, 0, 5.4, 0, 0, 2.6, 2.3, 2.6); cg.color('#e8f0d8').add(ico, 1.3, 4.6, .6, 1, 1.8, 1.6, 1.8); cg.color('#d8e6c8').add(ico, -1.1, 4.9, -.8, 2, 1.9, 1.7, 1.9); cg.color('#f2f6e6').add(ico, .2, 6.6, -.3, 3, 1.7, 1.5, 1.7); cg.color('#dfe9cf').add(ico, -.4, 5.2, 1.2, 4, 1.6, 1.4, 1.6);
   const crownGeo = cg.build(), crownMat = std({ vertexColors: true, roughness: .95 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
-  for (const grp of chunked(TREES)) {
+  // aproape: copaci detaliați (3 variante), departe: coroana simplă de mai sus
+  const VAR = [makeTree(11), makeTree(29), makeTree(53)], woodMat = std({ map: barkTex(), roughness: .95 }), leafMat = leafMaterial();
+  const hash = (t) => ((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1 + 1) % 1;
+  for (const grp of chunked(TREES, 150)) {
     const trunk = new THREE.InstancedMesh(trunkGeo, trunkMat, grp.length), crown = new THREE.InstancedMesh(crownGeo, crownMat, grp.length);
+    const vs = [[], [], []]; for (const t of grp) vs[t.lime ? 0 : Math.floor(hash(t) * 3) % 3].push(t);
+    const near = [];
+    vs.forEach((list, k) => { if (!list.length) return; const w = new THREE.InstancedMesh(VAR[k].wood, woodMat, list.length), lf = new THREE.InstancedMesh(VAR[k].leaves, leafMat, list.length); list.forEach((t, i) => { t.vi = [k, i]; }); near.push(w, lf); list.ms = [w, lf]; });
     grp.forEach((t, i) => {
       q.setFromAxisAngle(Y, (t.x * 13.1 + t.z * 7.7) % TAU);
       m4.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(t.s, t.s * (t.lime ? 1.2 : 1), t.s)); trunk.setMatrixAt(i, m4); crown.setMatrixAt(i, m4);
       const h = .22 + ((t.x * 3.7 + t.z * 1.3) % 1 + 1) % 1 * .08, sat = .35 + ((t.x + t.z) % 7 + 7) % 7 * .03, l = .2 + ((t.x * t.z) % 5 + 5) % 5 * .015;
       c.setHSL(h, sat + .12, l * .5); crown.setColorAt(i, c);
+      const [k, j] = t.vi, [w, lf] = vs[k].ms; w.setMatrixAt(j, m4); lf.setMatrixAt(j, m4);
+      c.setHSL(.2 + hash(t) * .07, .35 + hash({ x: t.z, z: t.x }) * .25, .42 + hash({ x: t.x + 1, z: t.z }) * .1); lf.setColorAt(j, c);
     });
-    for (const m of [trunk, crown]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
-    CHUNKS.push({ x: grp[0].x, z: grp[0].z, ms: [trunk, crown], far: 700 });
+    for (const m of [trunk, crown, ...near]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+    let cx = 0, cz = 0; for (const t of grp) { cx += t.x; cz += t.z; }
+    CHUNKS.push({ x: cx / grp.length, z: cz / grp.length, ms: [], lo: [trunk, crown], near, far: 700 });
   }
   // stâlpi de iluminat
   const pg = new GB(); pg.color('#4a4f55').add(new THREE.CylinderGeometry(.08, .13, 8.5, 8), 0, 4.25, 0); pg.box(0, 8.3, 1.2, .08, .08, 2.5); pg.box(0, 8.2, 2.35, .35, .16, .7);
@@ -987,7 +1107,12 @@ function buildTreesLamps() {
 }
 function chunkCull() {
   const cx = camera.position.x, cz = camera.position.z;
-  for (const ch of CHUNKS) { const v = Math.hypot(ch.x - cx, ch.z - cz) < ch.far + 150; for (const m of ch.ms) m.visible = v; }
+  treeWind.value = performance.now() / 1000;
+  const nd = [130, 230, 360][quality];
+  for (const ch of CHUNKS) {
+    const d = Math.hypot(ch.x - cx, ch.z - cz), v = d < ch.far + 150; for (const m of ch.ms) m.visible = v;
+    if (ch.near) { const n = d < nd; for (const m of ch.near) m.visible = n; for (const m of ch.lo) m.visible = v && !n; }
+  }
 }
 
 // ---------------------------------------------------------------- semafoare
@@ -2248,5 +2373,5 @@ async function init() {
   frame();
 }
 // pentru teste automate
-window.__bus = { setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
+window.__bus = { cam: camera, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
 init().catch((e) => { console.error(e); $('load').innerHTML = '<div>Eroare la încărcare: ' + e.message + '</div>'; });
