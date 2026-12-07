@@ -9,7 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -1226,6 +1226,220 @@ function setDest(no, text) {
   drawLED(destCtx, 512, 64, no, text); destTex.needsUpdate = true;
   drawLED(sideCtx, 256, 64, no, text.length > 14 ? text.slice(0, 13) + '…' : text); sideTex.needsUpdate = true;
 }
+// ---------------------------------------------------------------- finisaje autobuz (geometrii statice unite pe material: puține apeluri de desen)
+function busDetails(body, mats) {
+  const { W } = BUS, Lb = BUS.front - BUS.rear, zc = (BUS.front + BUS.rear) / 2, F = BUS.front, RR = BUS.rear;
+  const groups = new Map(), m4 = new THREE.Matrix4(), e = new THREE.Euler(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+  const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    let g = geo.index ? geo.clone() : geo.clone(); if (!g.index) { const n = g.attributes.position.count; g.setIndex([...Array(n).keys()]); }
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    g.applyMatrix4(m4.compose(pv.set(x, y, z), qq.setFromEuler(e.set(rx, ry, rz)), one));
+    if (!groups.has(mat)) groups.set(mat, []); groups.get(mat).push(g);
+  };
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (r0, r1, h, n = 12) => new THREE.CylinderGeometry(r0, r1, h, n), plane = (w, h) => new THREE.PlaneGeometry(w, h);
+  // materiale
+  const rubber = std({ color: 0x0a0a0b, roughness: .85 });
+  const chrome = std({ color: 0xe0e2e6, metalness: 1, roughness: .12 });
+  const alu = std({ color: 0xaab0b6, metalness: .8, roughness: .35 });
+  const blackGloss = new THREE.MeshPhysicalMaterial({ color: 0x07080a, roughness: .15, metalness: .2, clearcoat: 1, clearcoatRoughness: .05 });
+  const amber = std({ color: 0x9a5a00, emissive: 0xff8a00, emissiveIntensity: .45, roughness: .25 });
+  const redL = std({ color: 0x6a0806, emissive: 0xff1a0a, emissiveIntensity: .35, roughness: .25 });
+  const whiteL = std({ color: 0xeeeeee, emissive: 0xffffff, emissiveIntensity: .25, roughness: .2 });
+  const mirror = std({ color: 0xffffff, metalness: 1, roughness: .03, envMapIntensity: 1.4 });
+  const grille = std({ map: ctex(128, 64, (g, w, h) => { g.fillStyle = '#060708'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b2f34'; for (let y = 2; y < h; y += 8) g.fillRect(0, y, w, 3); }), roughness: .55, metalness: .4 });
+  const yellowP = std({ color: 0xf2c418, roughness: .35, metalness: .3 });
+  const greyP = std({ color: 0x5d636a, roughness: .55 });
+  const lightGrey = std({ color: 0xb9bec4, roughness: .6 });
+  const darkP = std({ color: 0x1a1c1f, roughness: .5 });
+  const redB = std({ color: 0xc8140e, emissive: 0x500000, roughness: .3 });
+  const greenB = std({ color: 0x18a048, emissive: 0x0a6020, emissiveIntensity: 1, roughness: .3 });
+  const fabric = std({ map: ctex(128, 128, (g, w, h) => { g.fillStyle = '#16264a'; g.fillRect(0, 0, w, h); const cs = ['#2f6fd0', '#e0b020', '#c83a3a', '#3aa36b', '#8fb3ff']; for (let i = 0; i < 260; i++) { g.fillStyle = cs[i % cs.length]; const x = Math.random() * w, y = Math.random() * h; g.fillRect(x, y, 3 + Math.random() * 5, 2); } noise(g, w, h, 1800, ['rgba(255,255,255,.06)', 'rgba(0,0,0,.18)'], 1, 2); }), roughness: .95 });
+  const floorM = std({ map: ctex(256, 256, (g, w, h) => { g.fillStyle = '#41464c'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, ['rgba(255,255,255,.07)', 'rgba(0,0,0,.12)', 'rgba(120,130,140,.12)'], 1, 2); g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 6; y < h; y += 14) for (let x = 6 + (y % 28 ? 7 : 0); x < w; x += 14) { g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); } }), roughness: .85 });
+  floorM.map.repeat.set(2, 9);
+  // ---------- exterior
+  for (const s of [-1, 1]) {
+    const X = s * (W / 2);
+    // garnituri negre ale geamurilor, jgheab de ploaie, bandou de jos, lumini laterale
+    put(box(.03, .045, Lb - .3), rubber, X + s * .006, 2.745, zc);
+    put(box(.05, .05, Lb - .25), alu, s * (W / 2 - .03), 3.125, zc);
+    for (const [z0, z1] of [[RR + .25, -.72], [.72, BUS.wb - .72], [BUS.wb + .72, F - .25]]) put(box(.05, .07, z1 - z0), rubber, X + s * .01, .33, (z0 + z1) / 2);
+    for (const z of [-2.4, -.9, 1.3, 3.4, 4.9, 6.6]) put(box(.03, .045, .12), amber, X + s * .012, .45, z);
+    // capace de service (contur) și grile de ventilație pe partea din spate
+    const seam = std({ color: 0x00573a, roughness: .5 }); const flap = (z0, z1, y0, y1) => { const t = .01; put(box(.008, y1 - y0, t), seam, X + s * .004, (y0 + y1) / 2, z0); put(box(.008, y1 - y0, t), seam, X + s * .004, (y0 + y1) / 2, z1); put(box(.008, t, z1 - z0), seam, X + s * .004, y0, (z0 + z1) / 2); put(box(.008, t, z1 - z0), seam, X + s * .004, y1, (z0 + z1) / 2); };
+    flap(-3.25, -2.7, .45, 1.1); if (s > 0) { flap(1.2, 2.3, .5, 1.05); flap(3.6, 4.5, .5, 1.05); } else flap(4.1, 4.9, .5, 1.05);
+    put(plane(.5, .3), grille, X + s * .006, .82, -3.0 + (s > 0 ? 0 : .02), 0, s * Math.PI / 2, 0);
+    // căptușeala arcadelor roților și buza de cauciuc
+    for (const z of [0, BUS.wb]) {
+      const lin = new THREE.CylinderGeometry(.68, .68, .55, 20, 1, true, 0, Math.PI); lin.rotateZ(Math.PI / 2);
+      put(lin, rubber, s * (W / 2 - .3), .4, z);
+      put(box(.43, .73, 1.44), greyP, s * .935, .735, z);
+      const lip = new THREE.TorusGeometry(.68, .03, 6, 22, Math.PI); put(lip, rubber, X + s * .004, .4, z, 0, Math.PI / 2, 0);
+    }
+    // oglinzi: suprafața reflectorizantă și braț prins în carcasă
+    put(plane(.15, .52), mirror, s * 1.5, 2.42, F + .55 - .176, 0, Math.PI, 0);
+    // lumini de gabarit pe acoperiș (față portocaliu, spate roșu)
+    put(box(.12, .05, .06), amber, s * 1.08, 3.13, F - .05); put(box(.12, .05, .06), redL, s * 1.08, 3.13, RR + .05);
+    // fața: grilă laterală, ochi de remorcare
+    put(box(.18, .14, .03), greyP, s * .55, .32, F + .08);
+    // spate: catadioptri, bară de cauciuc
+    put(box(.16, .05, .03), redL, s * .95, .36, RR - .045);
+  }
+  // ușile: butoane de deschidere (verde) și garnituri
+  for (const d of BUS.doors) { put(box(.03, .12, .08), greyP, -(W / 2 + .012), 1.3, d.z1 + .13); put(box(.032, .05, .05), greenB, -(W / 2 + .02), 1.32, d.z1 + .13);
+    put(box(.04, 2.42, .05), rubber, -(W / 2 + .01), 1.55, d.z0 - .03); put(box(.04, 2.42, .05), rubber, -(W / 2 + .01), 1.55, d.z1 + .03); put(box(.04, .05, d.z1 - d.z0 + .1), rubber, -(W / 2 + .01), 2.765, (d.z0 + d.z1) / 2); }
+  // ștergătoare (parcate jos, pe parbriz)
+  for (const [x, r] of [[-.05, .12], [1.05, .1]]) { put(box(1.05, .022, .02), rubber, x - .52, 1.27, F + .05, 0, 0, r); put(box(.9, .04, .01), darkP, x - .5, 1.255, F + .058, 0, 0, r); put(cyl(.03, .03, .05, 8), darkP, x, 1.22, F + .045, Math.PI / 2, 0, 0); }
+  // parasolar rulou în partea de sus a parbrizului (în interior)
+  put(box(W - .3, .2, .02), std({ color: 0x1c1e21, roughness: .9, transparent: true, opacity: .85 }), 0, 2.42, F - .05);
+  // grila din față, între faruri, și bara de protecție
+  put(plane(.86, .2), grille, 0, .64, F + .052);
+  put(box(W - .2, .07, .06), rubber, 0, .31, F + .06);
+  put(box(W - .3, .07, .06), rubber, 0, .31, RR - .04);
+  // acoperiș: trape de evacuare, antenă, grile la climatizare și baterii
+  for (const z of [2.75, 6.6]) { put(box(.7, .06, .7), lightGrey, 0, 3.14, z); put(box(.6, .02, .6), darkP, 0, 3.175, z); }
+  put(new THREE.SphereGeometry(.12, 10, 6, 0, TAU, 0, Math.PI / 2), darkP, .4, 3.11, 7.6, 0, 0, 0);
+  put(plane(1.4, 1.8), grille, 0, 3.395, 4.6, -Math.PI / 2, 0, 0);
+  for (const s of [-1, 1]) put(plane(1.6, .2), grille, s * 1.125, 3.3, -.4, 0, s * Math.PI / 2, 0);
+  for (const z of [-1.5, .2, 1.7]) put(plane(1.6, .5), grille, 0, 3.515, z, -Math.PI / 2, 0, Math.PI / 2);
+  // spate: compartimentul tehnic cu grilă, lampa a treia de frână, numărul
+  put(plane(1.45, .44), grille, 0, .82, RR - .045, 0, Math.PI, 0);
+  put(box(.7, .05, .04), redL, 0, 2.62, RR + .02);
+  { const plate = textTex('IS 26 BUS', 512, 110, '#111', '#f4f4f0', '800 78px system-ui'); put(plane(.52, .11), std({ map: plate, roughness: .4 }), 0, .48, RR - .05, 0, Math.PI, 0); }
+  // ---------- interior
+  put(plane(W - .12, Lb - .22), floorM, 0, .372, zc, -Math.PI / 2, 0, 0);
+  for (const d of BUS.doors) put(box(.06, .012, d.z1 - d.z0), yellowP, -(W / 2 - .1), .38, (d.z0 + d.z1) / 2);
+  // benzi de lumină LED pe tavan
+  for (const x of [-.62, .62]) put(box(.14, .02, Lb - 1.4), mats.ceil, x, 2.725, zc - .3);
+  // butoane de oprire pe bare, mânere atârnate de barele de sus
+  for (let z = -2.5; z < 7; z += 1.64) for (const x of [.55, -.55]) { put(box(.07, .1, .05), redB, x, 1.45, z); put(box(.075, .04, .055), yellowP, x, 1.52, z); }
+  for (const x of [.55, -.55]) for (let z = -2.6; z < 6.3; z += .55) { put(box(.03, .28, .012), darkP, x, 2.3, z); put(new THREE.TorusGeometry(.055, .012, 5, 12), lightGrey, x, 2.12, z, 0, Math.PI / 2, 0); }
+  // validatoare lângă uși
+  for (const d of BUS.doors) { const z = d.z1 + .35; put(box(.14, .26, .12), yellowP, -(W / 2 - .28), 1.45, z); put(plane(.1, .08), std({ color: 0x0a2a3a, emissive: 0x2aa8ff, emissiveIntensity: .6 }), -(W / 2 - .28) + .071, 1.5, z, 0, Math.PI / 2, 0); put(cyl(.02, .02, 2.36, 8), mats.yellow, -(W / 2 - .28), 1.55, z - .08); }
+  // ecrane de informare sub tavan (folosesc textura display-ului)
+  for (const z of [6.2, 1.0]) { put(box(.86, .26, .05), darkP, 0, 2.52, z); put(plane(.78, .2), mats.led, 0, 2.52, z - .027, 0, Math.PI, 0); put(box(.04, .2, .04), darkP, 0, 2.66, z); }
+  // zona pentru cărucior: centură și buton albastru
+  put(box(.02, .5, .9), lightGrey, W / 2 - .1, .95, 2.4); put(box(.03, .08, .08), std({ color: 0x1f5fc4, emissive: 0x0a2a60 }), W / 2 - .12, 1.25, 2.0);
+  // perete despărțitor la șofer (geam cu ramă)
+  put(box(.04, 1.6, .04), alu, .18, 1.17, 7.05); put(box(1.0, .04, .04), alu, .68, 1.97, 7.05); put(box(1.0, .7, .03), greyP, .68, .73, 7.05);
+  put(plane(.96, .85), std({ color: 0x9fb4c0, transparent: true, opacity: .18, roughness: .05, metalness: .1, depthWrite: false }), .68, 1.52, 7.05);
+  // scaunul șoferului
+  put(new RoundedBoxGeometry(.5, .14, .5, 2, .05), darkP, .65, .62, 7.4); put(new RoundedBoxGeometry(.5, .75, .12, 2, .05), darkP, .65, 1.05, 7.15, -.12, 0, 0); put(box(.32, .18, .1), darkP, .65, 1.52, 7.12, -.12, 0, 0);
+  // bord: suprafață moale, consolă cu butoane, coloana volanului
+  put(new RoundedBoxGeometry(W - .2, .1, .75, 2, .04), std({ color: 0x24272b, roughness: .8 }), 0, 1.33, F - .4);
+  put(box(.55, .3, .3), darkP, .05, 1.22, 7.95, -.5, 0, 0);
+  put(plane(.5, .26), std({ map: ctex(256, 128, (g, w, h) => { g.fillStyle = '#121416'; g.fillRect(0, 0, w, h); const cs = ['#3a3f45', '#2f6fd0', '#c83a3a', '#e0b020', '#3aa36b']; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) { g.fillStyle = '#2a2e33'; g.fillRect(10 + c * 30, 10 + r * 29, 24, 22); g.fillStyle = cs[(r * 3 + c) % cs.length]; g.fillRect(16 + c * 30, 14 + r * 29, 12, 3); } }), roughness: .5 }), .05, 1.31, 7.8, -.5 - Math.PI / 2 + Math.PI / 2 - 1.07, 0, 0);
+  put(cyl(.04, .05, .5, 10), darkP, .65, 1.36, 8.1, -1.0, 0, 0);
+  // scaune: cadru de plastic gri, tapițerie cu model, mâner sus
+  for (const st of bus.seats) {
+    const { x, z } = st;
+    put(new RoundedBoxGeometry(.42, .09, .42, 2, .035), fabric, x, .52, z + .01);
+    put(new RoundedBoxGeometry(.42, .5, .06, 2, .03), fabric, x, .85, z - .19, -.1, 0, 0);
+    put(new RoundedBoxGeometry(.44, .62, .035, 2, .015), greyP, x, .84, z - .235, -.1, 0, 0);
+    put(box(.44, .04, .44), greyP, x, .46, z + .01);
+    put(box(.06, .1, .3), darkP, x, .41, z);
+    put(new THREE.TorusGeometry(.07, .014, 6, 12, Math.PI), mats.yellow, x + (x > 0 ? -.12 : .12), 1.14, z - .25);
+  }
+  // geometriile unite
+  for (const [mat, list] of groups) { const g = mergeGeometries(list, false); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = mat !== mats.ceil && mat !== mirror; body.add(m); }
+}
+// tabloul de bord: vitezometru și turometru desenate pe canvas, actualizate din fizică
+let clusterCtx, clusterTex, clusterT = 0;
+function drawCluster(kmh, rpm, gear, extra) {
+  const g = clusterCtx, w = 512, h = 192; g.fillStyle = '#07080a'; g.fillRect(0, 0, w, h);
+  const dial = (cx, val, max, label, step) => {
+    const r = 78, a0 = Math.PI * .75, a1 = Math.PI * 2.25;
+    g.strokeStyle = '#2a2f36'; g.lineWidth = 10; g.beginPath(); g.arc(cx, 96, r, a0, a1); g.stroke();
+    g.strokeStyle = '#3fa9ff'; g.beginPath(); g.arc(cx, 96, r, a0, a0 + (a1 - a0) * Math.min(1, val / max)); g.stroke();
+    g.fillStyle = '#c9d3dd'; g.font = '600 14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let v = 0; v <= max; v += step) { const a = a0 + (a1 - a0) * v / max; g.fillText(label === 'rpm' ? v / 1000 : v, cx + Math.cos(a) * (r - 22), 96 + Math.sin(a) * (r - 22)); }
+    const a = a0 + (a1 - a0) * Math.min(1, val / max); g.strokeStyle = '#ff5a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, 96); g.lineTo(cx + Math.cos(a) * (r - 8), 96 + Math.sin(a) * (r - 8)); g.stroke();
+    g.fillStyle = '#e8eef4'; g.beginPath(); g.arc(cx, 96, 7, 0, TAU); g.fill();
+  };
+  dial(100, kmh, 100, 'kmh', 20); dial(412, rpm, 3000, 'rpm', 500);
+  g.fillStyle = '#e8eef4'; g.font = '800 38px system-ui'; g.textAlign = 'center'; g.fillText(Math.round(kmh), 256, 80);
+  g.font = '600 14px system-ui'; g.fillStyle = '#8fa0b0'; g.fillText('km/h', 256, 108);
+  g.font = '800 22px system-ui'; g.fillStyle = '#3aa36b'; g.fillText(gear, 256, 150);
+  if (extra) { g.fillStyle = '#ffb020'; g.font = '700 13px system-ui'; g.fillText(extra, 256, 178); }
+  clusterTex.needsUpdate = true;
+}
+// ---------------------------------------------------------------- roata autobuzului (275/70 R22.5, jantă de aluminiu cu 10 prezoane)
+// harta de înălțime desenată pe canvas → hartă de normale (relief real pe profil, flanc și jantă)
+function normalFromHeight(hc, strength) {
+  const w = hc.width, h = hc.height, src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data;
+  const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (H(x - 1, y) - H(x + 1, y)) * strength, dy = (H(x, y - 1) - H(x, y + 1)) * strength, l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    o[i] = (dx / l * .5 + .5) * 255; o[i + 1] = (dy / l * .5 + .5) * 255; o[i + 2] = (1 / l * .5 + .5) * 255; o[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; return t;
+}
+function buildWheelParts() {
+  const V2 = THREE.Vector2, lathe = (pts, n = 48) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), n); g.rotateZ(-Math.PI / 2); return g; };
+  const axial = (g) => { g.rotateZ(-Math.PI / 2); return g; }; // axa y → axa x (exteriorul roții spre +x)
+  // anvelopa: talon, flanc bombat, umăr, bandă de rulare
+  const prof = [[.288, -.148], [.3, -.155], [.335, -.163], [.39, -.166], [.44, -.161], [.472, -.148], [.49, -.13], [.498, -.105], [.5, -.06], [.5, .06], [.498, .105], [.49, .13], [.472, .148], [.44, .161], [.39, .166], [.335, .163], [.3, .155], [.288, .148]];
+  const vOf = []; { let acc = 0; vOf.push(0); for (let i = 1; i < prof.length; i++) { acc += Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]); vOf.push(acc); } for (let i = 0; i < vOf.length; i++) vOf[i] /= acc; }
+  const tireGeo = lathe(prof, 64);
+  { const uv = tireGeo.attributes.uv; const np = prof.length; for (let i = 0; i < uv.count; i++) uv.setY(i, vOf[i % np]); } // v proporțional cu lungimea profilului
+  const TW = 1024, TH = 256, vy = (v) => v * TH;
+  const tH = document.createElement('canvas'); tH.width = TW; tH.height = TH; { const g = tH.getContext('2d');
+    g.fillStyle = '#808080'; g.fillRect(0, 0, TW, TH);
+    // banda de rulare: 4 canale longitudinale + blocuri cu lamele
+    const t0 = vy(vOf[7]), t1 = vy(vOf[10]), tw = t1 - t0;
+    g.fillStyle = '#d0d0d0'; g.fillRect(0, t0 - 6, TW, tw + 12);
+    g.fillStyle = '#202020'; for (const f of [.12, .37, .63, .88]) g.fillRect(0, t0 + tw * f - 3, TW, 6);
+    for (let x = 0; x < TW; x += 16) { g.fillRect(x, t0 - 8, 4, tw * .12 + 8); g.fillRect(x + 8, t0 + tw * .88, 4, tw * .12 + 8); g.fillStyle = '#5a5a5a'; for (const f of [.24, .5, .76]) g.fillRect(x + (f === .5 ? 4 : 0), t0 + tw * f - tw * .09, 2, tw * .18); g.fillStyle = '#202020'; }
+    // flancuri: inele fine + inscripții în relief
+    for (const side of [0, 1]) { const a = vy(vOf[side ? 11 : 1]), b = vy(vOf[side ? 16 : 6]);
+      g.fillStyle = '#9a9a9a'; for (let k = 0; k < 3; k++) g.fillRect(0, a + (b - a) * (.1 + k * .08), TW, 2);
+      g.fillStyle = '#a8a8a8'; g.fillRect(0, b - (b - a) * .12, TW, 3);
+      g.save(); g.fillStyle = '#c8c8c8'; g.font = `800 ${Math.round((b - a) * .3)}px Arial Black, system-ui`; g.textBaseline = 'middle';
+      for (let k = 0; k < 2; k++) { g.save(); g.translate(k * TW / 2 + 40, (a + b) / 2); if (!side) g.scale(1, -1); g.scale(.9, 1); g.fillText('CITYLINER', 0, 0); g.font = `700 ${Math.round((b - a) * .18)}px system-ui`; g.fillText('275/70 R22.5  152/148J  M+S', 300, 2); g.restore(); }
+      g.restore(); }
+  }
+  const tCol = document.createElement('canvas'); tCol.width = 256; tCol.height = TH; { const g = tCol.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, TH);
+    gr.addColorStop(0, '#202022'); gr.addColorStop(vOf[6], '#1d1d1f'); gr.addColorStop(vOf[8], '#151516'); gr.addColorStop(vOf[9], '#151516'); gr.addColorStop(vOf[11], '#1d1d1f'); gr.addColorStop(1, '#202022'); g.fillStyle = gr; g.fillRect(0, 0, 256, TH);
+    noise(g, 256, TH, 6000, ['rgba(255,255,255,.025)', 'rgba(0,0,0,.08)', 'rgba(120,100,80,.03)'], 1, 2); }
+  const tireMat = std({ map: new THREE.CanvasTexture(tCol), normalMap: normalFromHeight(tH, 5), normalScale: new THREE.Vector2(1.4, 1.4), roughness: .88, metalness: 0 });
+  tireMat.map.colorSpace = THREE.SRGBColorSpace;
+  // janta: buza exterioară, canal, disc bombat cu 10 găuri de aerisire, butuc
+  const barrel = lathe([[.3, -.15], [.288, -.138], [.27, -.12], [.262, -.03], [.255, .02], [.268, .09], [.286, .12], [.3, .132], [.305, .14], [.296, .146]], 48);
+  const discPts = [[.0, .085], [.05, .085], [.07, .07], [.1, .05], [.2, .048], [.215, .058], [.24, .085], [.262, .11], [.272, .118]];
+  const disc = lathe(discPts, 64);
+  { const p = disc.attributes.position, uv = disc.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / .6 + .5, p.getY(i) / .6 + .5); }
+  const dC = document.createElement('canvas'); dC.width = dC.height = 512; { const g = dC.getContext('2d'), c = 256, k = 512 / .6;
+    const gr = g.createRadialGradient(c, c, 0, c, c, c); gr.addColorStop(0, '#e9ecef'); gr.addColorStop(.5, '#cfd3d8'); gr.addColorStop(.75, '#eef0f2'); gr.addColorStop(.9, '#c3c7cc'); gr.addColorStop(1, '#dfe2e5'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU; g.save(); g.translate(c + Math.cos(a) * .205 * k, c + Math.sin(a) * .205 * k); g.rotate(a); g.beginPath(); g.ellipse(0, 0, .022 * k, .036 * k, 0, 0, TAU); g.fill(); g.restore(); }
+    g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(80,85,92,.6)'; g.lineWidth = 2; for (const r of [.1, .2 + .045]) { g.beginPath(); g.arc(c, c, r * k, 0, TAU); g.stroke(); } }
+  const dTex = new THREE.CanvasTexture(dC); dTex.colorSpace = THREE.SRGBColorSpace; dTex.anisotropy = ANISO;
+  const alu = std({ color: 0xffffff, map: dTex, alphaTest: .5, metalness: .9, roughness: .22, envMapIntensity: 1.2, side: THREE.DoubleSide });
+  const aluB = std({ color: 0xd6d9dd, metalness: .9, roughness: .28, envMapIntensity: 1.1, side: THREE.DoubleSide });
+  // tamburul de frână (se vede prin găuri), prezoane cu indicatoare portocalii, capac
+  const drum = axial(new THREE.CylinderGeometry(.24, .24, .16, 32)); drum.translate(-.04, 0, 0);
+  const nutGs = [], tagGs = [];
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, y = Math.cos(a) * .1675, z = Math.sin(a) * .1675;
+    const n = axial(new THREE.CylinderGeometry(.017, .017, .03, 6)); n.translate(.063, y, z); nutGs.push(n);
+    const st = axial(new THREE.CylinderGeometry(.009, .009, .05, 8)); st.translate(.07, y, z); nutGs.push(st);
+    const tg = new THREE.BoxGeometry(.006, .05, .022); tg.translate(0, .03, 0); tg.rotateX(a); tg.translate(.054, y, z); tagGs.push(tg); }
+  const frontCap = axial(new THREE.SphereGeometry(.075, 20, 10, 0, TAU, 0, Math.PI / 2)); frontCap.translate(.085, 0, 0);
+  const rearHub = axial(new THREE.CylinderGeometry(.095, .11, .07, 24)); rearHub.translate(.115, 0, 0);
+  const rearCap = axial(new THREE.CylinderGeometry(.07, .09, .025, 24)); rearCap.translate(.16, 0, 0);
+  const valve = axial(new THREE.CylinderGeometry(.006, .006, .04, 6)); valve.translate(.12, .25, 0);
+  return {
+    tireGeo, tireMat, barrel, disc, alu, aluB, drum,
+    nuts: mergeGeometries(nutGs.concat([valve])), tags: mergeGeometries(tagGs), frontCap, rearHub: mergeGeometries([rearHub, rearCap]),
+    chrome: std({ color: 0xf0f2f4, metalness: 1, roughness: .1 }), orange: std({ color: 0xff7a10, roughness: .5, emissive: 0x401500 }), drumMat: std({ color: 0x24211f, roughness: .7, metalness: .5 }),
+  };
+}
+// roata completă: exteriorul spre +x în spațiul local (pentru stânga se întoarce cu π)
+function makeWheel(P, front) {
+  const g = new THREE.Group(), m = (geo, mat, cast) => { const o = new THREE.Mesh(geo, mat); o.castShadow = !!cast; o.receiveShadow = true; g.add(o); return o; };
+  m(P.tireGeo, P.tireMat, true); m(P.barrel, P.aluB); m(P.disc, P.alu); m(P.drum, P.drumMat); m(P.nuts, P.chrome); m(P.tags, P.orange);
+  if (front) m(P.frontCap, P.chrome); else m(P.rearHub, P.chrome);
+  if (!front) { const t2 = m(P.tireGeo, P.tireMat, true); t2.position.x = -.33; const b2 = m(P.barrel, P.aluB); b2.position.x = -.33; }
+  return g;
+}
 function buildBus() {
   const { W } = BUS, root = bus.root, body = bus.body; root.add(body);
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xf3f3ef, roughness: .3, metalness: .05, clearcoat: .8, clearcoatRoughness: .07, envMapIntensity: .7 });
@@ -1247,7 +1461,19 @@ function buildBus() {
   busMats.ceil = std({ color: 0xd6d8da, emissive: 0xfff6e6, emissiveIntensity: 0, roughness: .8 });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = cast; m.receiveShadow = true; body.add(m); return m; };
   const zc = (BUS.front + BUS.rear) / 2, Lb = BUS.front - BUS.rear;
-  add(new RoundedBoxGeometry(W, 1.0, Lb, 3, .14), green, 0, .8, zc);
+  // caroseria de jos e goală pe dinăuntru (pereți + podea), ca să se vadă scaunele prin geamuri
+  { // pereții laterali cu decupajele arcadelor roților
+    const sh = new THREE.Shape(), ARC = .66, AY = .4, dx = Math.sqrt(ARC * ARC - (AY - .3) ** 2), da = Math.asin((AY - .3) / ARC);
+    sh.moveTo(BUS.rear + .05, .3);
+    for (const az of [0, BUS.wb]) { sh.lineTo(az - dx, .3); sh.absarc(az, AY, ARC, Math.PI + da, -da, true); }
+    sh.lineTo(BUS.front - .05, .3); sh.lineTo(BUS.front - .05, 1.3); sh.lineTo(BUS.rear + .05, 1.3); sh.closePath();
+    const wg = new THREE.ExtrudeGeometry(sh, { depth: .08, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2, curveSegments: 28 });
+    wg.rotateY(-Math.PI / 2); // forma (z, y) → peretele în planul lateral, grosimea spre -x
+    for (const s of [-1, 1]) add(wg, green, s > 0 ? W / 2 - .02 : -W / 2 + .1, 0, 0);
+  }
+  add(new RoundedBoxGeometry(W, 1.0, .14, 2, .05), green, 0, .8, BUS.front - .07); add(new RoundedBoxGeometry(W, 1.0, .14, 2, .05), green, 0, .8, BUS.rear + .07);
+  for (const [z0, z1] of [[BUS.rear + .05, -.72], [.72, BUS.wb - .72], [BUS.wb + .72, BUS.front - .05]]) add(new THREE.BoxGeometry(W - .1, .08, z1 - z0), dark, 0, .33, (z0 + z1) / 2);
+  for (const az of [0, BUS.wb]) add(new THREE.BoxGeometry(W - 1.6, .08, 1.44), dark, 0, .33, az); // între roți
   add(new RoundedBoxGeometry(W, .36, Lb, 3, .14), paint, 0, 2.93, zc);
   // pe acoperiș: carenajul bateriilor (alb, cu partea din spate verde) și climatizarea
   add(new RoundedBoxGeometry(2.25, .42, 5.2, 3, .16), paint, 0, 3.3, -.4);
@@ -1335,8 +1561,6 @@ function buildBus() {
   add(new THREE.BoxGeometry(1.5, .5, .04), dark, 0, .82, BUS.rear - .02, 0, 0, 0, false);
   add(new RoundedBoxGeometry(W - .02, .5, .2, 2, .06), gloss, 0, 2.82, BUS.rear + .05);
   // arcadele roților
-  const arch = new THREE.CircleGeometry(.66, 24, 0, Math.PI);
-  for (const s of [-1, 1]) for (const z of [0, BUS.wb]) add(arch, dark, s * (W / 2 + .006), .4, z, 0, s * Math.PI / 2, 0, false);
   // ușile: un panou întunecat (interiorul) și două foi care se deschid în afară
   const doorIn = ctex(128, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3a3e44'); gr.addColorStop(1, '#16181b'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c418'; g.fillRect(0, h - 14, w, 6); g.fillStyle = '#c8a817'; g.fillRect(w - 18, 40, 8, h - 70); });
   const doorInM = std({ map: doorIn, roughness: .8 });
@@ -1355,17 +1579,15 @@ function buildBus() {
     }
   }
   // interior
-  add(new THREE.PlaneGeometry(W - .1, Lb - .2), std({ color: 0x3b3f44, roughness: .9 }), 0, .37, zc, -Math.PI / 2, 0, 0, false);
-  add(new THREE.PlaneGeometry(W - .1, Lb - .2), busMats.ceil, 0, 2.74, zc, Math.PI / 2, 0, 0, false);
-  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(Lb - .2, .9), inner, s * (W / 2 - .07), .82, zc, 0, -s * Math.PI / 2, 0, false);
+  add(new THREE.PlaneGeometry(W - .1, Lb - .2), std({ color: 0xd2d5d8, roughness: .8 }), 0, 2.74, zc, Math.PI / 2, 0, 0, false);
+  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(Lb - .3, .9), inner, s * (W / 2 - .125), .82, zc, 0, -s * Math.PI / 2, 0, false);
   add(new THREE.PlaneGeometry(W - .1, 1.0), inner, 0, .85, BUS.rear + .08, 0, 0, 0, false);
-  const seatG = new GB(); seatG.color('#ffffff').box(0, .5, 0, .44, .1, .44); seatG.box(0, .82, -.2, .44, .6, .08); const seatGeo = seatG.build();
   const rows = [];
   for (let z = -2.9; z < 6.4; z += .82) rows.push(z);
   for (const z of rows) for (const x of [.78, .32, -.32, -.78]) {
     if (x < 0 && BUS.doors.some((d) => z > d.z0 - .5 && z < d.z1 + .35)) continue;
+    if (Math.abs(x) > .5 && [0, BUS.wb].some((a) => Math.abs(z - a) < .85)) continue; // deasupra roților e carcasa arcadei
     if (z > 1.2 && z < 3.5 && x > 0 && x < .5) continue; // spațiu pentru cărucioare
-    add(seatGeo, seatM, x, .0, z, 0, 0, 0, false);
     bus.seats.push({ x, z });
   }
   const pole = new THREE.CylinderGeometry(.022, .022, 2.36, 8);
@@ -1373,25 +1595,24 @@ function buildBus() {
   for (const x of [.55, -.55]) add(new THREE.CylinderGeometry(.02, .02, Lb - 1.6, 8), yellow, x, 2.45, zc - .3, Math.PI / 2, 0, 0, false);
   // postul șoferului
   add(new THREE.BoxGeometry(W - .2, .62, .7), dark, 0, 1.0, BUS.front - .38, 0, 0, 0, false);
-  add(new THREE.BoxGeometry(.9, .22, .3), std({ color: 0x0e0f11, roughness: .4 }), .65, 1.36, 8.05, -.5, 0, 0, false);
+  clusterCtx = ledCanvas(512, 192).getContext('2d'); clusterTex = new THREE.CanvasTexture(clusterCtx.canvas); clusterTex.colorSpace = THREE.SRGBColorSpace; drawCluster(0, 650, 'N');
+  add(new THREE.PlaneGeometry(.56, .21), std({ map: clusterTex, emissiveMap: clusterTex, emissive: 0xffffff, emissiveIntensity: .9, roughness: .25 }), .65, 1.52, 8.22, .67, Math.PI, 0, false);
+  add(new RoundedBoxGeometry(.7, .08, .2, 2, .03), std({ color: 0x0e0f11, roughness: .6 }), .65, 1.64, 8.3, 0, 0, 0, false);
   add(new THREE.BoxGeometry(W - .1, .32, .3), dark, 0, 2.62, BUS.front - .18, 0, 0, 0, false);
   add(new THREE.BoxGeometry(.6, .1, .6), std({ color: 0x222222 }), .65, .62, 7.55, 0, 0, 0, false);
-  bus.wheel = new THREE.Mesh(new THREE.TorusGeometry(.24, .03, 8, 24), dark); bus.wheel.position.set(.65, 1.42, 8.0); bus.wheel.rotation.set(-1.0, 0, 0); body.add(bus.wheel);
+  bus.wheel = new THREE.Group(); bus.wheel.position.set(.65, 1.55, 7.95); bus.wheel.rotation.set(-1.0, 0, 0); body.add(bus.wheel);
+  { const wm = std({ color: 0x141517, roughness: .55 }); bus.wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.24, .028, 10, 32), wm)); const hubM = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, .06, 16), wm); hubM.rotation.x = Math.PI / 2; bus.wheel.add(hubM);
+    for (const a of [Math.PI / 2, Math.PI * 7 / 6, -Math.PI / 6]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.2, .035, .02), wm); sp.position.set(Math.cos(a) * .13, Math.sin(a) * .13, 0); sp.rotation.z = a; bus.wheel.add(sp); } }
   { const g = personGeo(true); const m = new THREE.Mesh(g.body, personMat); m.position.set(.65, .2, 7.45); body.add(m); }
   // pasagerii așezați (apar pe măsură ce urcă)
   for (const s of bus.seats) { const g = personGeo(true); const m = new THREE.Mesh(g.body, personMat); m.position.set(s.x, .05, s.z - .05); m.visible = false; body.add(m); bus.seatMeshes.push(m); }
   for (let i = 0; i < 30; i++) { const p = makePerson(); p.position.set(rr(-.25, .25), .36, -2 + (i % 15) * .62); p.rotation.y = R() < .5 ? Math.PI / 2 : -Math.PI / 2; p.visible = false; body.add(p); bus.standMeshes.push(p); }
   // roți
-  const tire = std({ color: 0x18191a, roughness: .9 }), rim = std({ color: 0xb9bcc0, metalness: .9, roughness: .3 });
-  const tg = new THREE.CylinderGeometry(BUS.rw, BUS.rw, .32, 28); tg.rotateZ(Math.PI / 2);
-  const rg = new THREE.CylinderGeometry(.3, .3, .34, 10); rg.rotateZ(Math.PI / 2);
-  const hub = new THREE.CylinderGeometry(.1, .1, .36, 8); hub.rotateZ(Math.PI / 2);
+  const WP = buildWheelParts();
   for (const [z, front] of [[BUS.wb, true], [0, false]]) for (const s of [-1, 1]) {
-    const piv = new THREE.Group(); piv.position.set(s * (W / 2 - .3), BUS.rw, z); root.add(piv);
+    const piv = new THREE.Group(); piv.position.set(s * (W / 2 - .2), BUS.rw, z); root.add(piv);
     const w = new THREE.Group(); piv.add(w);
-    const t = new THREE.Mesh(tg, tire); t.castShadow = true; w.add(t); w.add(new THREE.Mesh(rg, rim)); w.add(new THREE.Mesh(hub, dark));
-    for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.33, .05, .05), dark); b.rotation.x = k * TAU / 5; b.position.set(0, Math.cos(k * TAU / 5) * .2, Math.sin(k * TAU / 5) * .2); w.add(b); }
-    if (!front) { const t2 = new THREE.Mesh(tg, tire); t2.position.x = -s * .33; t2.castShadow = true; w.add(t2); }
+    const wh = makeWheel(WP, front); if (s < 0) wh.rotation.y = Math.PI; w.add(wh);
     bus.wheels.push(w); if (front) bus.steerPiv.push(piv);
   }
   // faruri reale (spot) + lumină de interior
@@ -1401,6 +1622,7 @@ function buildBus() {
     const tg2 = new THREE.Object3D(); tg2.position.set(s * 1.3, -.6, BUS.front + 30); body.add(tg2); sp.target = tg2; body.add(sp); bus.spots.push(sp);
   }
   bus.inner = new THREE.PointLight(0xfff2dd, 0, 9, 1.5); bus.inner.position.set(0, 2.4, 2.5); body.add(bus.inner);
+  busDetails(body, { ceil: busMats.ceil, yellow, led: ledM });
   scene.add(root);
   setDest('3', 'IAȘI');
 }
@@ -1495,6 +1717,7 @@ function syncBus() {
   for (const w of bus.wheels) w.rotation.x = B.wheelRot;
   for (const p of bus.steerPiv) p.rotation.y = B.steer;
   bus.wheel.rotation.z = -B.steerIn * 2.4;
+  if (camMode === 1 && (clusterT += 1) % 6 === 0) drawCluster(Math.abs(B.v) * 3.6, B.rpm, B.park ? 'P' : B.mode === 'R' ? 'R' : 'D' + B.gear, B.doorsOpen ? 'UȘI DESCHISE' : B.lights ? 'FARURI' : '');
   const t = B.door;
   bus.doorLeaves.forEach((p) => { p.rotation.y = p.userData.open * t; p.position.x = -(BUS.W / 2 + .035) - Math.sin(t * Math.PI) * .05; });
 }
@@ -1503,27 +1726,108 @@ function syncBus() {
 const cars = [];
 const CAR_COLORS = [0xb8b8b8, 0x1d1f22, 0xf0f0f0, 0x8a1c1c, 0x1d3f7a, 0x4a4f55, 0xd7d0c0, 0x2e5d3a, 0x6b6f73, 0xc9a227, 0x0f2a4a, 0x7a3b1e];
 const carGeos = [];
+// atlas comun: jantă (stânga) + 3 numere de înmatriculare + semnul de taxi (dreapta)
+let carAtlas;
+function carAtlasTex() {
+  return ctex(512, 256, (g) => {
+    g.fillStyle = '#111'; g.fillRect(0, 0, 512, 256);
+    // janta din aliaj cu 5 spițe duble
+    const c = 128; const gr = g.createRadialGradient(c, c, 10, c, c, 128); gr.addColorStop(0, '#d9dde1'); gr.addColorStop(.8, '#b4bac0'); gr.addColorStop(1, '#8a9096'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, 126, 0, TAU); g.fill();
+    g.fillStyle = '#16181a'; for (let k = 0; k < 10; k++) { const a0 = k / 10 * TAU + .1, a1 = a0 + TAU / 10 - .2; g.beginPath(); g.moveTo(c + Math.cos(a0) * 42, c + Math.sin(a0) * 42); g.arc(c, c, 108, a0, a1); g.lineTo(c + Math.cos(a1) * 42, c + Math.sin(a1) * 42); g.closePath(); g.fill(); }
+    g.strokeStyle = '#e8ebee'; g.lineWidth = 4; g.beginPath(); g.arc(c, c, 118, 0, TAU); g.stroke();
+    g.fillStyle = '#c3c8cd'; g.beginPath(); g.arc(c, c, 40, 0, TAU); g.fill(); g.fillStyle = '#5b6066'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(c + Math.cos(a) * 26, c + Math.sin(a) * 26, 5, 0, TAU); g.fill(); } g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(c, c, 13, 0, TAU); g.fill();
+    // numere (alb cu bandă albastră UE)
+    for (let i = 0; i < 3; i++) { const y = i * 64 + 4; g.fillStyle = '#f2f2ee'; g.fillRect(260, y, 248, 56); g.fillStyle = '#1f3d99'; g.fillRect(260, y, 26, 56); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(273, y + 18, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.fillText('RO', 273, y + 44);
+      g.fillStyle = '#111'; g.font = '800 34px "Arial Narrow", system-ui'; g.fillText(`IS ${String(ri(10, 99))} ${String.fromCharCode(65 + ri(0, 25), 65 + ri(0, 25), 65 + ri(0, 25))}`, 398, y + 30); g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(261, y + 1, 246, 54); }
+    // semn de taxi
+    g.fillStyle = '#ffcf1a'; g.fillRect(260, 196, 248, 56); g.fillStyle = '#111'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.fillText('TAXI', 384, 226);
+    for (let x = 262; x < 508; x += 16) { g.fillStyle = (x / 16) % 2 ? '#111' : '#ffcf1a'; g.fillRect(x, 244, 16, 8); }
+  });
+}
 function buildCarGeos() {
-  // trei siluete: berlină (tip Logan), hatchback, SUV; caroserie + geamuri + negru (roți, bări)
-  for (const [len, wid, hb, hc, cab0, cab1, rh] of [[4.4, 1.75, .72, .62, -1.1, .75, .32], [4.05, 1.73, .74, .66, -1.55, .55, .32], [4.6, 1.85, .86, .7, -1.5, .9, .36]]) {
-    const body = new GB(), glass = new GB(), blk = new GB(), lt = new GB();
-    body.color('#ffffff').add(new RoundedBoxGeometry(wid, hb, len, 2, .12), 0, rh + hb / 2, 0);
-    const cl = cab1 - cab0;
-    body.add(new RoundedBoxGeometry(wid - .12, hc, cl, 2, .14), 0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2);
-    glass.color('#ffffff').box(0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2, wid - .08, hc * .72, cl - .24);
-    glass.box(0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2, wid - .2, hc * .72, cl + .02);
-    const tg = new THREE.CylinderGeometry(.32, .32, .22, 16); tg.rotateZ(Math.PI / 2);
-    for (const z of [len / 2 - .85, -len / 2 + .8]) for (const s of [-1, 1]) blk.color('#ffffff').add(tg, s * (wid / 2 - .1), .32, z);
-    blk.box(0, rh + .12, len / 2 + .01, wid - .1, .2, .08); blk.box(0, rh + .12, -len / 2 - .01, wid - .1, .2, .08);
-    for (const s of [-1, 1]) { lt.color('#ffffff').box(s * (wid / 2 - .25), rh + hb - .18, len / 2 + .01, .35, .12, .05); }
-    const tl = new GB(); for (const s of [-1, 1]) tl.color('#ffffff').box(s * (wid / 2 - .22), rh + hb - .16, -len / 2 - .01, .32, .12, .05);
-    carGeos.push({ body: body.build(), glass: glass.build(), blk: blk.build(), lt: lt.build(), tl: tl.build(), len, wid });
+  carAtlas = carAtlasTex(); carAtlasMat.map = carAtlas; carAtlasMat.needsUpdate = true;
+  const T = {
+    sedan: { L: 4.4, W: 1.75, gc: .17, hb: .9, hf: .78, H: 1.46, r: .31, zf: 1.32, zr: -1.3, cowl: .78, rf: -.05, rr: -1.0, back: -1.62, deck: .96 },
+    hatch: { L: 4.06, W: 1.73, gc: .16, hb: .92, hf: .8, H: 1.5, r: .31, zf: 1.27, zr: -1.25, cowl: .86, rf: .02, rr: -1.55, back: -1.96, deck: .92 },
+    suv: { L: 4.36, W: 1.82, gc: .22, hb: 1.04, hf: .94, H: 1.68, r: .35, zf: 1.34, zr: -1.3, cowl: .78, rf: -.05, rr: -1.82, back: -2.08, deck: 1.04 },
+    van: { L: 4.36, W: 1.76, gc: .18, hb: .98, hf: .86, H: 1.83, r: .31, zf: 1.5, zr: -1.32, cowl: 1.25, rf: .45, rr: -2.08, back: -2.14, deck: .98 },
+  };
+  const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true]];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (const [type, plateI, taxi] of list) {
+    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [] };
+    const put = (key, geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      let g = geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      g.applyMatrix4(m4.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc.set(sx, sy, sz))); G[key].push(g); return g;
+    };
+    const ext = (pts, depth, bev, holes) => { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); if (holes) holes(sh); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 18 }); g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0); return g; };
+    // caroseria de jos: profil lateral cu arcade decupate
+    const b = .05, yb = gc + .05, R = r + .05, L2 = L / 2 - b;
+    { const sh = new THREE.Shape(); sh.moveTo(-L2 + .12, yb);
+      for (const az of [P.zr, P.zf]) { const da = Math.asin(clamp((r - yb) / R, -1, 1)); sh.lineTo(az - R * Math.cos(da), yb); sh.absarc(az, r, R, Math.PI + da, -da, true); }
+      sh.lineTo(L2 - .12, yb); sh.quadraticCurveTo(L2, yb, L2, yb + .15); sh.lineTo(L2, hf - b - .1); sh.quadraticCurveTo(L2, hf - b, L2 - .15, hf - b + .01);
+      sh.quadraticCurveTo((L2 + P.cowl) / 2, hb - b + .02, P.cowl, hb - b);
+      sh.lineTo(P.back, hb - b);
+      if (type === 'sedan') { sh.quadraticCurveTo(P.back - .1, P.deck - b + .02, -L2 + .25, P.deck - b + .01); sh.quadraticCurveTo(-L2, P.deck - b, -L2, P.deck - b - .12); }
+      else sh.lineTo(-L2, hb - b);
+      sh.lineTo(-L2, yb + .15); sh.quadraticCurveTo(-L2, yb, -L2 + .12, yb);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: W - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 16 }); g.rotateY(-Math.PI / 2); g.translate((W - 2 * b) / 2, 0, 0); put('paint', g, 0, 0, 0); }
+    // habitaclul: geamuri (extrudat) + plafon vopsit + stâlpi
+    const gw = W - .24, mid = (P.rf + P.rr) / 2;
+    const gh = [[P.cowl, hb - .03], [P.rf, H - .03], [mid, H], [P.rr, H - .03], [P.back, hb - .03]];
+    put('glass', ext(gh, gw, .04), 0, 0, 0);
+    const yc = H - .09, zA = P.cowl + (P.rf - P.cowl) * ((yc - hb) / (H - hb)), zB = P.back + (P.rr - P.back) * ((yc - hb) / (H - hb));
+    put('paint', ext([[zA, yc], [P.rf, H - .03], [mid, H], [P.rr, H - .03], [zB, yc]], gw + .02, .045), 0, .012, 0);
+    const pillar = (z0, y0, z1, y1, wdt, key, sg = 0) => { const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy), pz = dy / len * sg * wdt / 2, py = -dz / len * sg * wdt / 2; for (const s of [-1, 1]) put(key, new THREE.BoxGeometry(.03, len, wdt), s * (gw / 2 + .04), (y0 + y1) / 2 + py, (z0 + z1) / 2 + pz, Math.atan2(dz, dy), 0, 0); };
+    pillar(P.cowl, hb, zA, yc, .08, 'paint', -1);
+    pillar(P.back, hb, zB, yc, type === 'sedan' ? .2 : type === 'hatch' ? .24 : .14, 'paint', 1);
+    const zBp = P.cowl - (P.cowl - P.back) * (type === 'van' ? .38 : .46); pillar(zBp, hb, zBp, yc, .09, 'blk');
+    if (type === 'van' || type === 'suv') pillar(P.back + .55, hb, P.back + .55, yc, .12, 'paint');
+    // ornamente negre: bandou sub geamuri, praguri, bări, grilă, oglinzi, cusături de uși, ștergătoare
+    for (const s of [-1, 1]) {
+      put('blk', new THREE.BoxGeometry(.02, .03, P.cowl - P.back), s * (W / 2 - .005), hb - .02, (P.cowl + P.back) / 2);
+      put('blk', new THREE.BoxGeometry(.04, .1, P.zf - P.zr - 2 * R - .05), s * (W / 2 - .01), gc + .1, (P.zf + P.zr) / 2);
+      for (const z of [zBp + .05, P.cowl + .02, type === 'van' ? P.back + .5 : zBp - (zBp - P.back) * .95]) put('blk', new THREE.BoxGeometry(.012, hb - gc - .28, .012), s * (W / 2 + .002), (hb + gc + .1) / 2, z);
+      for (const z of [zBp + .3, zBp - .45]) put('blk', new THREE.BoxGeometry(.03, .035, .16), s * (W / 2 + .012), hb - .14, z);
+      // oglinda
+      put('blk', new THREE.BoxGeometry(.12, .04, .06), s * (W / 2 + .05), hb + .04, P.cowl - .2);
+      put('paint', new RoundedBoxGeometry(.2, .13, .09, 2, .03), s * (W / 2 + .13), hb + .08, P.cowl - .22);
+      put('glass', new THREE.PlaneGeometry(.16, .1), s * (W / 2 + .13), hb + .08, P.cowl - .268, 0, Math.PI, 0);
+      // căptușeala arcadelor
+    }
+    for (const az of [P.zr, P.zf]) { const lin = new THREE.CylinderGeometry(R - .015, R - .015, W - .04, 16, 1, true, 0, Math.PI); lin.rotateZ(Math.PI / 2); put('blk', lin, 0, r, az); }
+    put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, L / 2 - .03); put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, -L / 2 + .03);
+    put('blk', new RoundedBoxGeometry(W * .42, .16, .06, 2, .03), 0, hf - .2, L / 2 - .01);
+    put('blk', new THREE.BoxGeometry(W * .5, .08, .04), 0, gc + .3, L / 2);
+    for (const x of [-.25, .35]) put('blk', new THREE.BoxGeometry(.6, .015, .02), x, hb + .03, P.cowl - .06, 0, 0, .06);
+    // lumini
+    for (const s of [-1, 1]) {
+      put('head', new RoundedBoxGeometry(.38, .12, .12, 2, .04), s * (W / 2 - .3), hf - .12, L / 2 - .07, 0, s * .12, 0);
+      put('head', new THREE.BoxGeometry(.15, .05, .04), s * (W / 2 - .3), gc + .3, L / 2 - .005);
+      put('tail', new RoundedBoxGeometry(.34, .14, .12, 2, .04), s * (W / 2 - .2), (type === 'sedan' ? P.deck : hb) - .14, -L / 2 + .07, 0, -s * .2, 0);
+      put('tail', new THREE.BoxGeometry(.1, .06, .04), s * (W / 2 - .2), gc + .23, -L / 2 + .005);
+    }
+    if (type !== 'sedan') put('tail', new THREE.BoxGeometry(.3, .04, .05), 0, H - .06, P.rr + .03);
+    // roți: anvelope rotunjite + jante (din atlas)
+    const tire = new THREE.LatheGeometry([[.62 * r, -.1], [.93 * r, -.105], [r, -.075], [r, .075], [.93 * r, .105], [.62 * r, .1]].map(([x, y]) => new THREE.Vector2(x, y)), 22); tire.rotateZ(Math.PI / 2);
+    const rim = new THREE.CircleGeometry(.66 * r, 22); { const uv = rim.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i)); }
+    for (const z of [P.zf, P.zr]) for (const s of [-1, 1]) { const x = s * (W / 2 - .15); put('blk', tire, x, r, z); put('atlas', rim, x + s * .093, r, z, 0, s * Math.PI / 2, 0); }
+    // numerele și semnul de taxi
+    const plate = (z, ry, y) => { const g = new THREE.PlaneGeometry(.52, .115); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, 1 - (plateI * 64 + 4) / 256 - (1 - uv.getY(i)) * 56 / 256); put('atlas', g, 0, y, z, 0, ry, 0); };
+    plate(L / 2 + .012, 0, gc + .38 - .1); plate(-L / 2 - .012, Math.PI, (type === 'sedan' ? P.deck : hb) - .36);
+    if (taxi) { put('paint', new THREE.BoxGeometry(.5, .04, .18), 0, H + .015, mid); for (const ry of [0, Math.PI]) { const g = new THREE.PlaneGeometry(.46, .11); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, uv.getY(i) * 56 / 256 + 4 / 256); put('atlas', g, 0, H + .09, mid + (ry ? -.051 : .051), 0, ry, 0); }
+      put('blk', new THREE.BoxGeometry(.46, .12, .1), 0, H + .09, mid); }
+    const out = { len: L, wid: W, taxi: !!taxi, type };
+    for (const k of Object.keys(G)) out[k] = mergeGeometries(G[k], false);
+    carGeos.push(out);
   }
 }
-const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x1a232b, roughness: .05, metalness: .4, envMapIntensity: 1.6 });
-const carBlack = std({ color: 0x151515, roughness: .8 });
-const carHead = std({ color: 0xdddddd, emissive: 0xfff2d8, emissiveIntensity: .1 });
-const carTail = std({ color: 0x500808, emissive: 0xff1a0a, emissiveIntensity: .2 });
+const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x0e1418, roughness: .08, metalness: .1, envMapIntensity: .8, side: THREE.DoubleSide });
+const carBlack = std({ color: 0x131416, roughness: .7, side: THREE.DoubleSide });
+const carAtlasMat = std({ roughness: .35, metalness: .45 });
+const carHead = std({ color: 0xe8eaec, emissive: 0xfff2d8, emissiveIntensity: .1, roughness: .1, metalness: .3 });
+const carTail = std({ color: 0x6a0a0a, emissive: 0xff1a0a, emissiveIntensity: .2, roughness: .2 });
 function laneLen(e) { return e.len - e.trimA - e.trimB; }
 function lanePos(e, dir, k, s, out) {
   const from = dir > 0 ? e.a : e.b, dx = e.dx * dir, dz = e.dz * dir, ts = dir > 0 ? e.trimA : e.trimB;
@@ -1533,10 +1837,10 @@ function lanePos(e, dir, k, s, out) {
 const endNode = (e, dir) => dir > 0 ? e.b : e.a;
 function spawnCar(near) {
   const geo = pick(carGeos);
-  const paint = new THREE.MeshPhysicalMaterial({ color: pick(CAR_COLORS), roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: geo.taxi ? 0xf6c400 : geo.type === 'van' && R() < .6 ? 0xf2f2f0 : pick(CAR_COLORS), roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
   const g = new THREE.Group();
-  const b = new THREE.Mesh(geo.body, paint); b.castShadow = true; g.add(b);
-  g.add(new THREE.Mesh(geo.glass, carGlass)); g.add(new THREE.Mesh(geo.blk, carBlack)); g.add(new THREE.Mesh(geo.lt, carHead)); g.add(new THREE.Mesh(geo.tl, carTail));
+  const b = new THREE.Mesh(geo.paint, paint); b.castShadow = true; b.receiveShadow = true; g.add(b);
+  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail]]) { const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
   scene.add(g);
   const c = { g, geo, len: geo.len, v: 0, vmax: rr(10, 14), box: obb(0, 0, 1, 2, 0), x: 0, z: 0, h: 0, turn: null };
   placeCar(c, near); cars.push(c); return c;
@@ -2076,13 +2380,15 @@ function setQuality(q) {
 let camMode = 0, camYaw = 0, camPitch = .28, camDist = 19, dragging = false, lastDrag = 0, shake = 0;
 const CAMS = ['Cameră din spate', 'Cabina șoferului', 'Cameră la ușa din față', 'Cameră de sus'];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+let camOverride = null; // doar pentru capturi de test: [poziție, țintă] în coordonatele autobuzului
 function cameraStep(dt, snap) {
+  if (camOverride) { bus.body.updateMatrixWorld(); tv.set(...camOverride[0]); bus.body.localToWorld(tv); tv2.set(...camOverride[1]); bus.body.localToWorld(tv2); camera.position.copy(tv); camera.lookAt(tv2); return; }
   if (!dragging && performance.now() - lastDrag > 2500 && Math.abs(B.v) > 2 && camMode !== 1) camYaw *= Math.exp(-dt * 1.2);
   const fx = Math.sin(B.h), fz = Math.cos(B.h);
   if (camMode === 1) {
     bus.body.updateMatrixWorld();
-    tv.set(.62, 2.08, 7.45); bus.body.localToWorld(tv);
-    tv2.set(.62 + Math.sin(camYaw) * 10, 2.08 - (camPitch - .28) * 8 - .9, 7.45 + Math.cos(camYaw) * 10); bus.body.localToWorld(tv2);
+    tv.set(.62, 1.95, 7.5); bus.body.localToWorld(tv);
+    tv2.set(.62 + Math.sin(camYaw) * 10, 1.95 - (camPitch - .28) * 8 - 2.4, 7.5 + Math.cos(camYaw) * 10); bus.body.localToWorld(tv2);
     camera.position.copy(tv); camera.lookAt(tv2); camera.fov = 70;
   } else {
     let pos, look;
@@ -2328,8 +2634,9 @@ function step(dt) {
   if (playing) time += dt;
   let ctl = { gas: 0, brk: 0 };
   if (playing) {
-    acc += dt; let n = 0;
-    while (acc >= 1 / 120 && n < 24) { ctl = physics(1 / 120); acc -= 1 / 120; n++; }
+    // pași de fizică egali care acoperă exact cadrul: fără „sacadare” când rata de cadre nu e multiplu de 120 Hz
+    const n = Math.min(24, Math.max(1, Math.ceil(dt * 120 - 1e-6))), h = dt / n;
+    for (let i = 0; i < n; i++) ctl = physics(h);
     B.door = clamp(B.door + (B.doorsOpen ? dt : -dt) / .9, 0, 1);
     trafficStep(dt, time); serviceStep(dt); walkersStep(dt); rulesStep(dt); progressStep();
   }
@@ -2373,5 +2680,5 @@ async function init() {
   frame();
 }
 // pentru teste automate
-window.__bus = { cam: camera, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
+window.__bus = { camOver: (p, l) => { camOverride = p ? [p, l] : null; cameraStep(0, true); }, cam: camera, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
 init().catch((e) => { console.error(e); $('load').innerHTML = '<div>Eroare la încărcare: ' + e.message + '</div>'; });
