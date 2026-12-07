@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bus Simulator 2026 · Iași</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Bus Simulator 2026: conduci un autobuz prin Iași, de la Gară la Copou, pe la Palatul Culturii și Piața Unirii. Iei pasagerii din stații și respecți semafoarele.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1014; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#c { display: block; position: fixed; inset: 0; }
+  .chip { background: rgba(14, 17, 23, .72); border-radius: 12px; padding: 7px 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.08); }
+  #tl { position: fixed; left: 12px; top: calc(10px + var(--gb, 0px)); z-index: 5; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-width: min(430px, calc(100vw - 24px)); }
+  #line { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; }
+  #line .no { background: #f2a31b; color: #111; border-radius: 7px; padding: 2px 8px; font-size: 17px; }
+  #next { font-size: 14px; line-height: 1.35; }
+  #next b { color: #ffd34d; }
+  #next .late { color: #ff7a6a; } #next .early { color: #8fe3ff; } #next .ok { color: #79f08e; }
+  #nav { font-size: 14px; display: none; align-items: center; gap: 10px; }
+  #nav .ar { font-size: 26px; line-height: 1; width: 30px; text-align: center; }
+  #street { font-size: 12px; opacity: .8; }
+  #tr { position: fixed; right: 12px; top: calc(10px + var(--gb, 0px)); z-index: 5; display: flex; gap: 6px; align-items: flex-start; }
+  #stats { display: flex; gap: 6px; font-weight: 800; font-size: 15px; pointer-events: none; }
+  #stars { color: #ffd34d; letter-spacing: 1px; }
+  .ib { width: 38px; height: 38px; font-size: 18px; background: rgba(14,17,23,.72); border: 1px solid rgba(255,255,255,.1); color: #fff; border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .ib:hover { background: rgba(40,44,54,.9); }
+  #mm { position: fixed; left: 12px; bottom: 12px; z-index: 5; width: 210px; height: 210px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); box-shadow: 0 6px 24px rgba(0,0,0,.5); background: #2b3326; cursor: pointer; }
+  #dash { position: fixed; right: 12px; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+  #gauge { width: 190px; height: 190px; }
+  #icons { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .ico { width: 46px; height: 34px; border-radius: 9px; background: rgba(14,17,23,.72); display: flex; align-items: center; justify-content: center; font-size: 17px; opacity: .35; border: 1px solid rgba(255,255,255,.08); }
+  .ico.on { opacity: 1; background: rgba(30,80,40,.85); }
+  .ico.warn.on { background: rgba(140,90,10,.9); }
+  .ico.red.on { background: rgba(150,30,25,.9); }
+  #toast { position: fixed; left: 50%; top: calc(90px + var(--gb, 0px)); transform: translateX(-50%); z-index: 8; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  .msg { background: rgba(14,17,23,.85); padding: 9px 16px; border-radius: 12px; font-weight: 700; font-size: 16px; text-align: center; animation: pop .25s ease-out; transition: opacity .5s; border-left: 4px solid #4aa8ff; max-width: 90vw; }
+  .msg.bad { border-left-color: #ff5a4a; } .msg.good { border-left-color: #4fd36a; } .msg.gold { border-left-color: #ffd34d; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #stopHint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 6; display: none; font-size: 16px; font-weight: 700; text-align: center; pointer-events: none; }
+  #stopHint .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); margin-top: 6px; overflow: hidden; }
+  #stopHint .bar i { display: block; height: 100%; width: 0; background: #4fd36a; transition: width .2s; }
+  .ov { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,14,20,.55), rgba(5,7,10,.88)); padding: calc(20px + var(--gb, 0px)) 14px 20px; overflow-y: auto; }
+  .ov.show { display: flex; }
+  .panel { width: min(860px, 100%); background: rgba(20,24,32,.92); border: 1px solid rgba(255,255,255,.1); border-radius: 22px; padding: 26px; box-shadow: 0 20px 60px rgba(0,0,0,.6); margin: auto; }
+  .panel h1 { margin: 0; font-size: clamp(30px, 6vw, 48px); letter-spacing: -.02em; }
+  .panel h1 span { color: #f2a31b; }
+  .panel .sub { color: #a9b2c0; margin: 6px 0 18px; }
+  .lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .lc { text-align: left; background: #1b2029; border: 2px solid #2c3340; border-radius: 16px; padding: 14px; cursor: pointer; color: #fff; font: inherit; transition: border-color .15s, transform .15s; }
+  .lc:hover, .lc.sel { border-color: #f2a31b; transform: translateY(-2px); }
+  .lc .no { display: inline-block; background: #f2a31b; color: #111; font-weight: 900; border-radius: 8px; padding: 2px 9px; font-size: 18px; }
+  .lc .tt { font-weight: 800; font-size: 17px; margin: 8px 0 4px; }
+  .lc .st { font-size: 12.5px; color: #a9b2c0; line-height: 1.45; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; align-items: center; }
+  .opts .lab { color: #a9b2c0; font-size: 14px; margin-right: 4px; }
+  .seg { background: #1b2029; color: #ddd; border: 1px solid #2c3340; border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; font-size: 14px; }
+  .seg.sel { background: #f2a31b; color: #111; border-color: #f2a31b; font-weight: 800; }
+  .go { margin-top: 16px; width: 100%; padding: 15px; border-radius: 14px; border: 0; background: linear-gradient(180deg, #ffb52e, #e8900c); color: #111; font: 900 19px system-ui, sans-serif; cursor: pointer; }
+  .go:hover { filter: brightness(1.08); }
+  .keys { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; font-size: 13px; color: #b8c0cc; }
+  .keys kbd { display: inline-block; min-width: 22px; text-align: center; background: #2c3340; border-radius: 5px; padding: 1px 6px; margin-right: 6px; color: #fff; font: 700 12px system-ui; border-bottom: 2px solid #11151b; }
+  body.touch .keys { display: none; }
+  .sum { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; font-size: 16px; margin: 14px 0; }
+  .sum b { text-align: right; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btns .go { flex: 1; min-width: 200px; }
+  .go.alt { background: #2c3340; color: #fff; }
+  #bigmap { position: fixed; inset: 0; z-index: 15; display: none; background: rgba(5,7,10,.85); align-items: center; justify-content: center; padding: calc(10px + var(--gb, 0px)) 10px 10px; }
+  #bigmap.show { display: flex; }
+  #bigmap canvas { max-width: 100%; max-height: 100%; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  #help { position: fixed; right: 12px; top: calc(58px + var(--gb, 0px)); z-index: 5; font-size: 12px; line-height: 1.6; display: none; }
+  #help kbd { display: inline-block; min-width: 18px; text-align: center; background: #2c3340; border-radius: 4px; padding: 0 5px; margin-right: 4px; font: 700 11px system-ui; }
+  body.touch #help { display: none !important; }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  .tb { position: fixed; z-index: 7; border-radius: 16px; background: rgba(14,17,23,.55); border: 2px solid rgba(255,255,255,.18); color: #fff; font: 800 15px system-ui; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .tb.on { background: rgba(242,163,27,.6); }
+  #tL { left: 12px; bottom: 14px; width: 76px; height: 76px; font-size: 30px; }
+  #tR { left: 98px; bottom: 14px; width: 76px; height: 76px; font-size: 30px; }
+  #tBrk { right: 104px; bottom: 14px; width: 82px; height: 100px; }
+  #tGas { right: 12px; bottom: 14px; width: 82px; height: 130px; }
+  #tbar { position: fixed; right: 12px; bottom: 156px; z-index: 7; display: flex; flex-direction: column; gap: 6px; }
+  #tbar .ib { width: 44px; height: 44px; }
+  body.touch #mm { width: 120px; height: 120px; left: auto; right: 12px; top: calc(58px + var(--gb, 0px)); bottom: auto; }
+  body.touch #dash { right: auto; left: 186px; bottom: 10px; }
+  body.touch #gauge { width: 120px; height: 120px; }
+  body.touch #icons { display: none; }
+  body.touch #stopHint { bottom: 140px; }
+  body.touch #tr { top: calc(186px + var(--gb, 0px)); }
+  @media (max-width: 640px) { #tl { max-width: calc(100vw - 150px); } #next, #nav { font-size: 12.5px; } #line { font-size: 13px; } }
+  #load { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: #0d1014; font-weight: 700; }
+  #load .b { width: 240px; height: 6px; background: #222833; border-radius: 3px; overflow: hidden; }
+  #load .b i { display: block; height: 100%; width: 10%; background: #f2a31b; transition: width .2s; }
+</style>
+</head>
+<body>
+<script src="/games/topbar.js?v=20261207"></script>
+<canvas id="c"></canvas>
+<div id="load"><div>🚌 Se construiește Iașul…</div><div class="b"><i id="lbar"></i></div></div>
+
+<div id="tl">
+  <div class="chip" id="line"><span class="no" id="lno">1</span><span id="ldest">—</span></div>
+  <div class="chip" id="next">—</div>
+  <div class="chip" id="nav"><span class="ar" id="navar">⬆</span><span id="navtx"></span></div>
+  <div class="chip" id="street">—</div>
+</div>
+<div id="tr">
+  <div id="stats">
+    <div class="chip" id="money">💰 0 lei</div>
+    <div class="chip" id="pax">👥 0</div>
+    <div class="chip" id="stars">★★★★★</div>
+  </div>
+  <button class="ib" id="bHelp" title="Taste">⌨️</button>
+  <button class="ib" id="bMenu" title="Meniu (Esc)">☰</button>
+</div>
+<div class="chip" id="help">
+  <kbd>W</kbd>/<kbd>↑</kbd> accelerație · <kbd>S</kbd>/<kbd>↓</kbd> frână / marșarier<br>
+  <kbd>A</kbd><kbd>D</kbd> volan · <kbd>Space</kbd> frână de mână<br>
+  <kbd>O</kbd> uși · <kbd>Q</kbd>/<kbd>E</kbd> semnalizare · <kbd>X</kbd> avarii<br>
+  <kbd>L</kbd> faruri · <kbd>H</kbd> claxon · <kbd>N</kbd> zi / apus / noapte<br>
+  <kbd>C</kbd> cameră · mouse = rotești camera · rotiță = zoom<br>
+  <kbd>M</kbd> harta Iașiului · <kbd>G</kbd> calitate grafică · <kbd>Esc</kbd> meniu
+</div>
+<canvas id="mm" width="420" height="420" title="Harta (M)"></canvas>
+<div id="dash">
+  <div id="icons">
+    <div class="ico" id="iDoor" title="Uși">🚪</div>
+    <div class="ico warn" id="iInd" title="Semnalizare">↔</div>
+    <div class="ico" id="iLight" title="Faruri">💡</div>
+    <div class="ico red" id="iPark" title="Frână de mână">Ⓟ</div>
+  </div>
+  <canvas id="gauge" width="380" height="380"></canvas>
+</div>
+<div id="toast"></div>
+<div class="chip" id="stopHint"><div id="shTx"></div><div class="bar"><i id="shBar"></i></div></div>
+
+<div id="touch">
+  <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
+  <div class="tb" id="tBrk">FRÂNĂ</div><div class="tb" id="tGas">ACC</div>
+  <div id="tbar">
+    <button class="ib" id="tDoor">🚪</button>
+    <button class="ib" id="tIndL">⬅</button>
+    <button class="ib" id="tIndR">➡</button>
+    <button class="ib" id="tLight">💡</button>
+    <button class="ib" id="tCam">🎥</button>
+    <button class="ib" id="tMap">🗺️</button>
+  </div>
+</div>
+
+<div id="bigmap"><canvas id="bm" width="1400" height="1300"></canvas></div>
+
+<div class="ov" id="menu">
+  <div class="panel">
+    <h1>Bus Simulator <span>2026</span></h1>
+    <div class="sub">Iași · conduci un autobuz urban pe străzile orașului. Iei pasagerii din stații, respecți semafoarele și ajungi la timp.</div>
+    <div class="lines" id="lines"></div>
+    <div class="opts"><span class="lab">Ora:</span>
+      <button class="seg" data-tod="0">☀️ Zi</button><button class="seg" data-tod="1">🌇 Apus</button><button class="seg" data-tod="2">🌙 Noapte</button>
+      <span class="lab" style="margin-left:12px">Trafic:</span>
+      <button class="seg" data-tr="0">Puțin</button><button class="seg" data-tr="1">Normal</button><button class="seg" data-tr="2">Aglomerat</button>
+    </div>
+    <div class="opts"><span class="lab">Grafică:</span>
+      <button class="seg" data-q="0">Rapidă</button><button class="seg" data-q="1">Bună</button><button class="seg" data-q="2">Ultra</button>
+    </div>
+    <button class="go" id="goBtn">▶ Pornește cursa</button>
+    <div class="keys">
+      <div><kbd>W</kbd>accelerație</div><div><kbd>S</kbd>frână / marșarier</div><div><kbd>A</kbd><kbd>D</kbd>volan</div>
+      <div><kbd>O</kbd>deschide / închide ușile</div><div><kbd>Q</kbd><kbd>E</kbd>semnalizare</div><div><kbd>L</kbd>faruri</div>
+      <div><kbd>H</kbd>claxon</div><div><kbd>C</kbd>schimbă camera</div><div><kbd>M</kbd>harta</div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="endov">
+  <div class="panel">
+    <h1 id="endT">Cursă terminată</h1>
+    <div class="sub" id="endS"></div>
+    <div class="sum" id="endSum"></div>
+    <div class="btns"><button class="go" id="endBack">↩ Cursa de întoarcere</button><button class="go alt" id="endMenu">☰ Alege altă linie</button></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>
