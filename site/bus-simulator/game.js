@@ -1557,7 +1557,16 @@ function buildBus() {
     add(new THREE.TubeGeometry(arm, 12, .045, 8), gloss, 0, 0, 0);
     add(new RoundedBoxGeometry(.2, .62, .34, 2, .06), gloss, s * 1.5, 2.42, BUS.front + .55);
   }
-  add(new THREE.PlaneGeometry(W - .4, .6), glass, 0, 2.38, BUS.rear - .005, 0, Math.PI, 0, false).renderOrder = 3;
+  { // peretele din spate (verde) cu luneta decupată: geam mare, ramă neagră, interiorul se vede prin el
+    const wall = (w, h, x, y) => add(new THREE.BoxGeometry(w, h, .08), green, x, y, BUS.rear + .04, 0, 0, 0, false);
+    const wx = 1.9, y0 = 1.58, y1 = 2.4, yt = 2.58, yb = 1.3;
+    wall(W - .06, y0 - yb, 0, (y0 + yb) / 2); wall(W - .06, yt - y1, 0, (yt + y1) / 2);
+    for (const sd of [-1, 1]) wall((W - .06 - wx) / 2, y1 - y0, sd * (wx / 2 + (W - .06 - wx) / 4), (y0 + y1) / 2);
+    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(.05, y1 - y0 + .04, .1), gloss, sd * (wx / 2), (y0 + y1) / 2, BUS.rear + .04, 0, 0, 0, false);
+    for (const y of [y0, y1]) add(new THREE.BoxGeometry(wx + .05, .05, .1), gloss, 0, y, BUS.rear + .04, 0, 0, 0, false);
+    add(new THREE.PlaneGeometry(wx, y1 - y0), glass, 0, (y0 + y1) / 2, BUS.rear - .002, 0, Math.PI, 0, false).renderOrder = 3;
+    add(new THREE.PlaneGeometry(wx, y1 - y0), glass, 0, (y0 + y1) / 2, BUS.rear + .082, 0, 0, 0, false).renderOrder = 3;
+  }
   add(new THREE.BoxGeometry(1.5, .5, .04), dark, 0, .82, BUS.rear - .02, 0, 0, 0, false);
   add(new RoundedBoxGeometry(W - .02, .5, .2, 2, .06), gloss, 0, 2.82, BUS.rear + .05);
   // arcadele roților
@@ -1632,7 +1641,7 @@ function buildBus() {
 const B = {
   x: 0, z: 0, h: 0, v: 0, steer: 0, steerIn: 0, gear: 1, rpm: 650, mode: 'D', shiftT: 0, brake: 0, park: false,
   doorsOpen: false, door: 0, lights: false, ind: 0, hazard: false, kneel: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, wheelRot: 0,
-  acc: 0, lat: 0, crashT: 0, revHold: 0, lastV: 0, mass: 12400,
+  acc: 0, lat: 0, crashT: 0, wait: 0, revHold: 0, lastV: 0, mass: 12400,
 };
 const GEAR_TOP = [0, 4.5, 8.5, 13, 17.5, 21.5, 26]; // m/s la turația maximă pe fiecare treaptă
 const keys = {};
@@ -1667,6 +1676,8 @@ function physics(dt) {
   const parked = B.park || I.park;
   const doorLock = B.doorsOpen || B.door > .02; // frâna de stație: cu ușile deschise nu pleacă
   if (doorLock) gas = 0;
+  const held = B.wait > 0; // accident: stă pe loc până sosește poliția
+  if (held) gas = 0;
   B.brake += clamp(brk - B.brake, -4 * dt, 3.2 * dt);
   const m = B.mass + paxCount() * 70;
   // motor + cutie
@@ -1683,7 +1694,7 @@ function physics(dt) {
   const dirSign = B.mode === 'D' ? 1 : -1;
   const drag = 2.9 * B.v * B.v + (sp > .05 ? 1100 : 0) + (gas ? 0 : (sp > 1 ? m * .32 : 0));
   let a = (dirSign * Fd - Math.sign(B.v) * drag) / m;
-  const bdec = (B.brake * 6.8 + (parked ? 7 : 0) + (doorLock && sp < 2 ? 5 : 0));
+  const bdec = (B.brake * 6.8 + (parked ? 7 : 0) + (doorLock && sp < 2 ? 5 : 0) + (held ? 9 : 0));
   B.v += a * dt;
   if (bdec > 0) { const dv = bdec * dt; if (Math.abs(B.v) <= dv) B.v = 0; else B.v -= Math.sign(B.v) * dv; }
   if (!gas && sp < .08 && !bdec) B.v *= .9;
@@ -1745,17 +1756,20 @@ function carAtlasTex() {
   });
 }
 function buildCarGeos() {
-  carAtlas = carAtlasTex(); carAtlasMat.map = carAtlas; carAtlasMat.needsUpdate = true;
+  carAtlas = carAtlasTex(); carAtlasMat.map = carAtlas; carAtlasMat.needsUpdate = true; carWheelMat.map = carAtlas; carWheelMat.needsUpdate = true;
+  const ptx = ctex(256, 64, (g, w, h) => { g.fillStyle = '#0d2f78'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(0, 3, w, 3); g.fillRect(0, h - 6, w, 3); g.font = '900 40px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLIȚIA', w / 2, h / 2 + 1); });
+  const bl = () => std({ color: 0x0a1a5a, emissive: 0x2a6bff, emissiveIntensity: .25, roughness: .2 });
+  Object.assign(policeMats, { stripe: std({ color: 0x1a4fb5, roughness: .4, metalness: .3 }), bar: std({ color: 0x15171a, roughness: .5 }), txt: std({ map: ptx, roughness: .5 }), blueL: bl(), blueR: bl(), evL: bl(), evR: bl() });
   const T = {
     sedan: { L: 4.4, W: 1.75, gc: .17, hb: .9, hf: .78, H: 1.46, r: .31, zf: 1.32, zr: -1.3, cowl: .78, rf: -.05, rr: -1.0, back: -1.62, deck: .96 },
     hatch: { L: 4.06, W: 1.73, gc: .16, hb: .92, hf: .8, H: 1.5, r: .31, zf: 1.27, zr: -1.25, cowl: .86, rf: .02, rr: -1.55, back: -1.96, deck: .92 },
     suv: { L: 4.36, W: 1.82, gc: .22, hb: 1.04, hf: .94, H: 1.68, r: .35, zf: 1.34, zr: -1.3, cowl: .78, rf: -.05, rr: -1.82, back: -2.08, deck: 1.04 },
     van: { L: 4.36, W: 1.76, gc: .18, hb: .98, hf: .86, H: 1.83, r: .31, zf: 1.5, zr: -1.32, cowl: 1.25, rf: .45, rr: -2.08, back: -2.14, deck: .98 },
   };
-  const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true]];
+  const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true], ['sedan', 0, false, true]];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (const [type, plateI, taxi] of list) {
-    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [] };
+  for (const [type, plateI, taxi, police] of list) {
+    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [], stripe: [], bar: [], blueL: [], blueR: [], txt: [] };
     const put = (key, geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       let g = geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -1810,24 +1824,112 @@ function buildCarGeos() {
     }
     if (type !== 'sedan') put('tail', new THREE.BoxGeometry(.3, .04, .05), 0, H - .06, P.rr + .03);
     // roți: anvelope rotunjite + jante (din atlas)
-    const tire = new THREE.LatheGeometry([[.62 * r, -.1], [.93 * r, -.105], [r, -.075], [r, .075], [.93 * r, .105], [.62 * r, .1]].map(([x, y]) => new THREE.Vector2(x, y)), 22); tire.rotateZ(Math.PI / 2);
-    const rim = new THREE.CircleGeometry(.66 * r, 22); { const uv = rim.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i)); }
-    for (const z of [P.zf, P.zr]) for (const s of [-1, 1]) { const x = s * (W / 2 - .15); put('blk', tire, x, r, z); put('atlas', rim, x + s * .093, r, z, 0, s * Math.PI / 2, 0); }
     // numerele și semnul de taxi
     const plate = (z, ry, y) => { const g = new THREE.PlaneGeometry(.52, .115); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, 1 - (plateI * 64 + 4) / 256 - (1 - uv.getY(i)) * 56 / 256); put('atlas', g, 0, y, z, 0, ry, 0); };
     plate(L / 2 + .012, 0, gc + .38 - .1); plate(-L / 2 - .012, Math.PI, (type === 'sedan' ? P.deck : hb) - .36);
     if (taxi) { put('paint', new THREE.BoxGeometry(.5, .04, .18), 0, H + .015, mid); for (const ry of [0, Math.PI]) { const g = new THREE.PlaneGeometry(.46, .11); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, uv.getY(i) * 56 / 256 + 4 / 256); put('atlas', g, 0, H + .09, mid + (ry ? -.051 : .051), 0, ry, 0); }
       put('blk', new THREE.BoxGeometry(.46, .12, .1), 0, H + .09, mid); }
-    const out = { len: L, wid: W, taxi: !!taxi, type };
-    for (const k of Object.keys(G)) out[k] = mergeGeometries(G[k], false);
+    if (police) {
+      for (const sd of [-1, 1]) {
+        put('stripe', new THREE.BoxGeometry(.012, .13, P.cowl - P.back - .3), sd * (W / 2 + .004), hb - .42, (P.cowl + P.back) / 2 - .05);
+        put('stripe', new THREE.BoxGeometry(.012, .05, P.cowl - P.back - .3), sd * (W / 2 + .004), hb - .54, (P.cowl + P.back) / 2 - .05);
+        put('txt', new THREE.PlaneGeometry(.7, .18), sd * (W / 2 + .012), hb - .1, -.4, 0, sd * Math.PI / 2, 0);
+      }
+      put('stripe', new THREE.BoxGeometry(W * .5, .012, .5), 0, hf + .005, L / 2 - .8);
+      put('bar', new THREE.BoxGeometry(1.1, .05, .32), 0, H + .035, mid);
+      put('blueL', new RoundedBoxGeometry(.5, .11, .28, 2, .04), -.3, H + .09, mid);
+      put('blueR', new RoundedBoxGeometry(.5, .11, .28, 2, .04), .3, H + .09, mid);
+    }
+    const xw = W / 2 - .15, out = { len: L, wid: W, taxi: !!taxi, type, police: !!police, r, wp: [[xw, P.zf, true], [-xw, P.zf, true], [xw, P.zr, false], [-xw, P.zr, false]] };
+    for (const k of Object.keys(G)) if (G[k].length) out[k] = mergeGeometries(G[k], false);
     carGeos.push(out);
   }
 }
+const carWheelMat = std({ roughness: .55, metalness: .3 });
+const carWheelGeos = new Map();
+function carWheelGeo(r) {
+  if (carWheelGeos.has(r)) return carWheelGeos.get(r);
+  const tire = new THREE.LatheGeometry([[.62 * r, -.1], [.93 * r, -.105], [r, -.075], [r, .075], [.93 * r, .105], [.62 * r, .1]].map(([x, y]) => new THREE.Vector2(x, y)), 22); tire.rotateZ(Math.PI / 2);
+  { const uv = tire.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 12 / 512, 1 - 12 / 256); } // colț închis al atlasului
+  const rim = new THREE.CircleGeometry(.66 * r, 22); rim.rotateY(Math.PI / 2); rim.translate(.093, 0, 0); { const uv = rim.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i)); }
+  const g = mergeGeometries([tire, rim], false); carWheelGeos.set(r, g); return g;
+}
+const policeMats = {};
 const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x0e1418, roughness: .08, metalness: .1, envMapIntensity: .8, side: THREE.DoubleSide });
 const carBlack = std({ color: 0x131416, roughness: .7, side: THREE.DoubleSide });
 const carAtlasMat = std({ roughness: .35, metalness: .45 });
 const carHead = std({ color: 0xe8eaec, emissive: 0xfff2d8, emissiveIntensity: .1, roughness: .1, metalness: .3 });
 const carTail = std({ color: 0x6a0a0a, emissive: 0xff1a0a, emissiveIntensity: .2, roughness: .2 });
+
+// ---------------------------------------------------------------- poliția: după un accident autobuzul stă pe loc până vine o mașină de poliție (5–10 s)
+const police = { state: 'idle', g: null, wh: null, c: null, pts: null, cum: null, len: 0, s: 0, v: 0, vc: 14, t: 0, keep: 0, sirenT: 0 };
+function busEdge() {
+  let best = null, bd = 1e9;
+  for (const e of edges) {
+    const r = segDist(B.x, B.z, e.a.x, e.a.z, e.b.x, e.b.z); if (r.d >= bd) continue; bd = r.d;
+    const dir = Math.cos(angDiff(B.h, Math.atan2(e.dx, e.dz))) > 0 ? 1 : -1, ts = dir > 0 ? e.trimA : e.trimB;
+    best = { e, dir, s: clamp((dir > 0 ? r.t : 1 - r.t) * e.len - ts, 0, laneLen(e)) };
+  }
+  return best;
+}
+function policeReset() { police.state = 'idle'; if (police.g) police.g.visible = false; B.wait = 0; }
+function policeStart() {
+  const geo = carGeos.find((g) => g.police); if (!geo || police.state === 'drive') return;
+  if (!police.g) { const m = makeCarMesh(geo, 0xf2f4f6, true); police.g = m.g; police.wh = m.wh; police.c = { geo, v: 0, h: 0, wh: m.wh }; scene.add(m.g); }
+  const T = rr(5, 10), bl = busEdge(); if (!bl) return;
+  let best = null;
+  const near = edges.filter((e) => e !== bl.e && laneLen(e) >= 30 && Math.hypot((e.a.x + e.b.x) / 2 - B.x, (e.a.z + e.b.z) / 2 - B.z) < 330);
+  for (let i = 0; i < 40 && near.length; i++) {
+    const e0 = pick(near), d0 = R() < .5 ? 1 : -1;
+    const path = findRoute(e0, d0, bl.e, bl.dir), rp = routePoly(path, rr(2, laneLen(e0) * .4), clamp(bl.s - 9, 0, laneLen(bl.e)));
+    if (rp.pts.length < 2) continue;
+    const far = Math.hypot(rp.pts[0].x - B.x, rp.pts[0].z - B.z) > 50, score = Math.abs(rp.len - (18 * T - 27)) + (far ? 0 : 400);
+    if (!best || score < best.score) best = { rp, score };
+  }
+  if (!best) { B.wait = T; police.state = 'none'; return; }
+  let { pts, cum, len } = best.rp;
+  // ruta e prea lungă pentru timpul tras la sorți: poliția pornește de mai aproape, pe același traseu
+  const want = Math.max(45, 18 * T - 27); // mers constant la 18 m/s și frânare de 6 m/s² → sosește după ≈T secunde
+  if (len > want + 40) {
+    let i = 1; while (i < cum.length - 1 && cum[i] < len - want) i++;
+    const t = clamp((len - want - cum[i - 1]) / Math.max(.001, cum[i] - cum[i - 1]), 0, 1), a0 = pts[i - 1], b0 = pts[i];
+    pts = [{ x: lerp(a0.x, b0.x, t), z: lerp(a0.z, b0.z, t) }, ...pts.slice(i)];
+    cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z));
+    len = cum[cum.length - 1];
+  }
+  Object.assign(police, { state: 'drive', pts, cum, len, s: 0, v: 18, vc: 18, t: 0, keep: 0 });
+  B.wait = T; police.g.visible = true; policePose(0);
+}
+function policePose(sNow) {
+  const at = (sv) => { sv = clamp(sv, 0, police.len); const cum = police.cum; let i = 1; while (i < cum.length - 1 && cum[i] < sv) i++; const a = police.pts[i - 1], b = police.pts[i], t = (sv - cum[i - 1]) / Math.max(.001, cum[i] - cum[i - 1]); return { x: lerp(a.x, b.x, clamp(t, 0, 1)), z: lerp(a.z, b.z, clamp(t, 0, 1)) }; };
+  const p = at(sNow), q = at(Math.min(police.len, sNow + 3)), q0 = at(Math.max(0, sNow - 3));
+  const hx = sNow >= police.len - .5 ? p.x - q0.x : q.x - p.x, hz = sNow >= police.len - .5 ? p.z - q0.z : q.z - p.z;
+  if (Math.hypot(hx, hz) > .01) police.c.h = Math.atan2(hx, hz);
+  police.c.x = p.x; police.c.z = p.z; police.g.position.set(p.x, ROAD_Y, p.z); police.g.rotation.y = police.c.h;
+}
+function policeStep(dt, time) {
+  const L = policeMats.evL, Rr = policeMats.evR;
+  if (police.state === 'drive' || police.keep > 0) {
+    const ph = Math.floor(time * 7) % 2; L.emissiveIntensity = ph ? 5.5 : .2; Rr.emissiveIntensity = ph ? .2 : 5.5;
+  }
+  if (police.state === 'drive') {
+    const vm = Math.min(police.vc, Math.sqrt(2 * 6 * Math.max(police.len - police.s, 0)) + 1.5);
+    police.v += clamp(vm - police.v, -9 * dt, 6 * dt); police.s = Math.min(police.len, police.s + police.v * dt);
+    police.c.v = police.v; policePose(police.s); spinWheels(police.c, dt);
+    // sirenă ( două tonuri ), mai încet cu distanța
+    police.sirenT -= dt;
+    if (AC && police.sirenT <= 0) { police.sirenT = .42; const d = Math.hypot(police.c.x - B.x, police.c.z - B.z); tone(Math.floor(time / .42) % 2 ? 960 : 720, .4, .1 * clamp(1 - d / 260, 0, 1), 'sawtooth'); }
+    if (police.s >= police.len - .02) { police.state = 'arrived'; police.v = 0; police.keep = 14; }
+  } else if (police.state === 'arrived' && police.keep > 0) {
+    police.c.v = 0; spinWheels(police.c, dt);
+    police.keep -= dt; if (police.keep <= 0) { police.state = 'idle'; police.g.visible = false; }
+  }
+  if (B.wait > 0) {
+    B.wait -= dt; police.t -= dt;
+    if (police.t <= 0 && B.wait > 0) { police.t = 1; msg(police.state === 'arrived' ? '🚓 Poliția întocmește procesul-verbal…' : `🚓 Aștepți poliția… ${Math.ceil(B.wait)} s`, 'bad', 1.3); }
+    if (B.wait <= 0) { B.wait = 0; police.t = 0; msg('🚓 Poliția a terminat. Poți pleca!', 'good', 3); if (police.state === 'none') police.state = 'idle'; }
+  }
+}
 function laneLen(e) { return e.len - e.trimA - e.trimB; }
 function lanePos(e, dir, k, s, out) {
   const from = dir > 0 ? e.a : e.b, dx = e.dx * dir, dz = e.dz * dir, ts = dir > 0 ? e.trimA : e.trimB;
@@ -1835,14 +1937,30 @@ function lanePos(e, dir, k, s, out) {
   out.x = from.x + dx * (ts + s) - dz * off; out.z = from.z + dz * (ts + s) + dx * off; out.h = Math.atan2(dx, dz); return out;
 }
 const endNode = (e, dir) => dir > 0 ? e.b : e.a;
-function spawnCar(near) {
-  const geo = pick(carGeos);
-  const paint = new THREE.MeshPhysicalMaterial({ color: geo.taxi ? 0xf6c400 : geo.type === 'van' && R() < .6 ? 0xf2f2f0 : pick(CAR_COLORS), roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
+function makeCarMesh(geo, color, ev) {
+  const paint = new THREE.MeshPhysicalMaterial({ color, roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
   const g = new THREE.Group();
   const b = new THREE.Mesh(geo.paint, paint); b.castShadow = true; b.receiveShadow = true; g.add(b);
-  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail]]) { const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
+  const L = ev ? policeMats.evL : policeMats.blueL, Rr = ev ? policeMats.evR : policeMats.blueR;
+  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail], ['stripe', policeMats.stripe], ['bar', policeMats.bar], ['blueL', L], ['blueR', Rr], ['txt', policeMats.txt]]) { if (!geo[k]) continue; const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
+  const wh = [], wg = carWheelGeo(geo.r);
+  for (const [x, z, front] of geo.wp) { const piv = new THREE.Group(); piv.position.set(x, geo.r, z); const sp = new THREE.Group(); const m = new THREE.Mesh(wg, carWheelMat); m.castShadow = true; if (x < 0) m.rotation.y = Math.PI; sp.add(m); piv.add(sp); g.add(piv); wh.push({ piv, sp, front }); }
+  return { g, wh };
+}
+// roțile se învârt cu viteza mașinii, cele din față virează după rata de rotire a caroseriei
+function spinWheels(c, dt) {
+  if (!c.wh) return;
+  const dh = c.ph === undefined ? 0 : angDiff(c.h, c.ph); c.ph = c.h;
+  const yr = dt > 0 ? dh / dt : 0, st = clamp(Math.atan2(yr * 2.6, Math.max(c.v, 1.5)), -.5, .5);
+  c.st = lerp(c.st || 0, st, clamp(dt * 12, 0, 1)); c.spin = (c.spin || 0) + c.v * dt / c.geo.r;
+  for (const w of c.wh) { w.sp.rotation.x = c.spin; if (w.front) w.piv.rotation.y = c.st; }
+}
+function spawnCar(near) {
+  const civ = carGeos.filter((g) => !g.police), polGeo = carGeos.find((g) => g.police);
+  const geo = R() < .04 && polGeo ? polGeo : pick(civ);
+  const { g, wh } = makeCarMesh(geo, geo.police ? 0xf2f4f6 : geo.taxi ? 0xf6c400 : geo.type === 'van' && R() < .6 ? 0xf2f2f0 : pick(CAR_COLORS));
   scene.add(g);
-  const c = { g, geo, len: geo.len, v: 0, vmax: rr(10, 14), box: obb(0, 0, 1, 2, 0), x: 0, z: 0, h: 0, turn: null };
+  const c = { g, wh, geo, len: geo.len, v: 0, vmax: rr(10, 14), box: obb(0, 0, 1, 2, 0), x: 0, z: 0, h: 0, turn: null };
   placeCar(c, near); cars.push(c); return c;
 }
 function placeCar(c, near) {
@@ -1854,7 +1972,7 @@ function placeCar(c, near) {
     if (near && (db < 60 || db > 420)) continue;
     if (!near && db < 40) continue;
     if (cars.some((o) => o !== c && Math.hypot(o.x - p.x, o.z - p.z) < 14)) continue;
-    Object.assign(c, { e, dir, k, s, turn: null, v: c.vmax * .6, x: p.x, z: p.z, h: p.h, wait: 0 });
+    Object.assign(c, { e, dir, k, s, turn: null, v: c.vmax * .6, x: p.x, z: p.z, h: p.h, wait: 0, ph: undefined });
     return true;
   }
   return false;
@@ -1878,6 +1996,7 @@ function chooseNext(c) {
 function bez(P, t) { const u = 1 - t; return { x: u * u * u * P[0].x + 3 * u * u * t * P[1].x + 3 * u * t * t * P[2].x + t * t * t * P[3].x, z: u * u * u * P[0].z + 3 * u * u * t * P[1].z + 3 * u * t * t * P[2].z + t * t * t * P[3].z }; }
 const carTmp = {};
 function trafficStep(dt, time) {
+  const pp = police.state === 'drive' ? police.g.position : null;
   for (const c of cars) {
     // distanța liberă în față: alte mașini + autobuzul
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
@@ -1904,6 +2023,7 @@ function trafficStep(dt, time) {
     }
     const a = vt > c.v ? 2.4 : -7;
     c.v = clamp(c.v + a * dt, 0, c.vmax); if (vt < c.v && vt < .2 && gap < 6) c.v = Math.max(0, c.v - 9 * dt);
+    if (pp && Math.hypot(c.x - pp.x, c.z - pp.z) < 11) c.v = Math.max(0, c.v - 14 * dt); // cedează poliției
     c.wait = c.v < .1 ? c.wait + dt : 0;
     if (c.turn) {
       const T = c.turn; T.t += c.v * dt / T.L;
@@ -1920,6 +2040,7 @@ function trafficStep(dt, time) {
     if (db > 520 || c.wait > 45) placeCar(c, true);
     c.box = obb(c.x, c.z, c.geo.wid / 2, c.len / 2, c.h);
     c.g.position.set(c.x, ROAD_Y, c.z); c.g.rotation.y = c.h; c.g.visible = db < 650;
+    if (c.g.visible) spinWheels(c, dt);
   }
 }
 
@@ -2228,6 +2349,7 @@ function onCrash(impact, hit) {
   msg(`💥 Accident${isCar ? ' cu o mașină' : ''}! −${pen} lei`, 'bad', 3); addMoney(-pen); run.rating = Math.max(0, run.rating - (isCar ? .9 : .5));
   thump(impact); (window.__crashLog || (window.__crashLog = [])).push([isCar ? 'car' : (hit.k || '?'), Math.round(B.x), Math.round(B.z), Math.round(impact * 3.6)]);
   if (isCar) setTimeout(() => placeCar(hit, true), 2500);
+  if (B.wait <= 0 && police.state !== 'drive' && police.state !== 'arrived') policeStart();
 }
 
 // ---------------------------------------------------------------- ghidaj: banda verde pe asfalt + coloana de lumină la stație
@@ -2597,7 +2719,7 @@ function setTraffic(n) {
   for (const c of cars) placeCar(c, false);
 }
 function begin(L, back, fromHere) {
-  B.doorsOpen = false; B.door = 0; B.park = false;
+  B.doorsOpen = false; B.door = 0; B.park = false; policeReset();
   startLine(L, back, fromHere);
   if (!fromHere) setTraffic(selTraffic);
   playing = true; cameraStep(0, true);
@@ -2638,7 +2760,7 @@ function step(dt) {
     const n = Math.min(24, Math.max(1, Math.ceil(dt * 120 - 1e-6))), h = dt / n;
     for (let i = 0; i < n; i++) ctl = physics(h);
     B.door = clamp(B.door + (B.doorsOpen ? dt : -dt) / .9, 0, 1);
-    trafficStep(dt, time); serviceStep(dt); walkersStep(dt); rulesStep(dt); progressStep();
+    trafficStep(dt, time); policeStep(dt, time); serviceStep(dt); walkersStep(dt); rulesStep(dt); progressStep();
   }
   sigT -= dt; if (sigT <= 0) { updateSignals(time); sigT = .2; }
   syncBus(); lightsStep(time, B.brake); audioStep(ctl.gas);
@@ -2680,5 +2802,5 @@ async function init() {
   frame();
 }
 // pentru teste automate
-window.__bus = { camOver: (p, l) => { camOverride = p ? [p, l] : null; cameraStep(0, true); }, cam: camera, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
+window.__bus = { police, forceCrash: () => onCrash(6, { k: 'test' }), camOver: (p, l) => { camOverride = p ? [p, l] : null; cameraStep(0, true); }, cam: camera, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; cameraStep(0, true); }, info: () => ({ ...renderer.info.render, trees: TREES.length, lamps: LAMPS.length, bld: MAPRECTS.length }), B, run, LINES, nodes, edges, cars, stops: ALLSTOPS, begin: (i, back) => begin(LINES[i], !!back, false), physics, step: (dt) => step(dt), render, setTOD, setQuality, camera: (m) => { camMode = m; cameraStep(0, true); }, keys, scene, toggleDoors, OBST, bridges };
 init().catch((e) => { console.error(e); $('load').innerHTML = '<div>Eroare la încărcare: ' + e.message + '</div>'; });
