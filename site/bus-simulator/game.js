@@ -1726,27 +1726,108 @@ function syncBus() {
 const cars = [];
 const CAR_COLORS = [0xb8b8b8, 0x1d1f22, 0xf0f0f0, 0x8a1c1c, 0x1d3f7a, 0x4a4f55, 0xd7d0c0, 0x2e5d3a, 0x6b6f73, 0xc9a227, 0x0f2a4a, 0x7a3b1e];
 const carGeos = [];
+// atlas comun: jantă (stânga) + 3 numere de înmatriculare + semnul de taxi (dreapta)
+let carAtlas;
+function carAtlasTex() {
+  return ctex(512, 256, (g) => {
+    g.fillStyle = '#111'; g.fillRect(0, 0, 512, 256);
+    // janta din aliaj cu 5 spițe duble
+    const c = 128; const gr = g.createRadialGradient(c, c, 10, c, c, 128); gr.addColorStop(0, '#d9dde1'); gr.addColorStop(.8, '#b4bac0'); gr.addColorStop(1, '#8a9096'); g.fillStyle = gr; g.beginPath(); g.arc(c, c, 126, 0, TAU); g.fill();
+    g.fillStyle = '#16181a'; for (let k = 0; k < 10; k++) { const a0 = k / 10 * TAU + .1, a1 = a0 + TAU / 10 - .2; g.beginPath(); g.moveTo(c + Math.cos(a0) * 42, c + Math.sin(a0) * 42); g.arc(c, c, 108, a0, a1); g.lineTo(c + Math.cos(a1) * 42, c + Math.sin(a1) * 42); g.closePath(); g.fill(); }
+    g.strokeStyle = '#e8ebee'; g.lineWidth = 4; g.beginPath(); g.arc(c, c, 118, 0, TAU); g.stroke();
+    g.fillStyle = '#c3c8cd'; g.beginPath(); g.arc(c, c, 40, 0, TAU); g.fill(); g.fillStyle = '#5b6066'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; g.beginPath(); g.arc(c + Math.cos(a) * 26, c + Math.sin(a) * 26, 5, 0, TAU); g.fill(); } g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(c, c, 13, 0, TAU); g.fill();
+    // numere (alb cu bandă albastră UE)
+    for (let i = 0; i < 3; i++) { const y = i * 64 + 4; g.fillStyle = '#f2f2ee'; g.fillRect(260, y, 248, 56); g.fillStyle = '#1f3d99'; g.fillRect(260, y, 26, 56); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(273, y + 18, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.fillText('RO', 273, y + 44);
+      g.fillStyle = '#111'; g.font = '800 34px "Arial Narrow", system-ui'; g.fillText(`IS ${String(ri(10, 99))} ${String.fromCharCode(65 + ri(0, 25), 65 + ri(0, 25), 65 + ri(0, 25))}`, 398, y + 30); g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(261, y + 1, 246, 54); }
+    // semn de taxi
+    g.fillStyle = '#ffcf1a'; g.fillRect(260, 196, 248, 56); g.fillStyle = '#111'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.fillText('TAXI', 384, 226);
+    for (let x = 262; x < 508; x += 16) { g.fillStyle = (x / 16) % 2 ? '#111' : '#ffcf1a'; g.fillRect(x, 244, 16, 8); }
+  });
+}
 function buildCarGeos() {
-  // trei siluete: berlină (tip Logan), hatchback, SUV; caroserie + geamuri + negru (roți, bări)
-  for (const [len, wid, hb, hc, cab0, cab1, rh] of [[4.4, 1.75, .72, .62, -1.1, .75, .32], [4.05, 1.73, .74, .66, -1.55, .55, .32], [4.6, 1.85, .86, .7, -1.5, .9, .36]]) {
-    const body = new GB(), glass = new GB(), blk = new GB(), lt = new GB();
-    body.color('#ffffff').add(new RoundedBoxGeometry(wid, hb, len, 2, .12), 0, rh + hb / 2, 0);
-    const cl = cab1 - cab0;
-    body.add(new RoundedBoxGeometry(wid - .12, hc, cl, 2, .14), 0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2);
-    glass.color('#ffffff').box(0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2, wid - .08, hc * .72, cl - .24);
-    glass.box(0, rh + hb + hc / 2 - .02, (cab0 + cab1) / 2, wid - .2, hc * .72, cl + .02);
-    const tg = new THREE.CylinderGeometry(.32, .32, .22, 16); tg.rotateZ(Math.PI / 2);
-    for (const z of [len / 2 - .85, -len / 2 + .8]) for (const s of [-1, 1]) blk.color('#ffffff').add(tg, s * (wid / 2 - .1), .32, z);
-    blk.box(0, rh + .12, len / 2 + .01, wid - .1, .2, .08); blk.box(0, rh + .12, -len / 2 - .01, wid - .1, .2, .08);
-    for (const s of [-1, 1]) { lt.color('#ffffff').box(s * (wid / 2 - .25), rh + hb - .18, len / 2 + .01, .35, .12, .05); }
-    const tl = new GB(); for (const s of [-1, 1]) tl.color('#ffffff').box(s * (wid / 2 - .22), rh + hb - .16, -len / 2 - .01, .32, .12, .05);
-    carGeos.push({ body: body.build(), glass: glass.build(), blk: blk.build(), lt: lt.build(), tl: tl.build(), len, wid });
+  carAtlas = carAtlasTex(); carAtlasMat.map = carAtlas; carAtlasMat.needsUpdate = true;
+  const T = {
+    sedan: { L: 4.4, W: 1.75, gc: .17, hb: .9, hf: .78, H: 1.46, r: .31, zf: 1.32, zr: -1.3, cowl: .78, rf: -.05, rr: -1.0, back: -1.62, deck: .96 },
+    hatch: { L: 4.06, W: 1.73, gc: .16, hb: .92, hf: .8, H: 1.5, r: .31, zf: 1.27, zr: -1.25, cowl: .86, rf: .02, rr: -1.55, back: -1.96, deck: .92 },
+    suv: { L: 4.36, W: 1.82, gc: .22, hb: 1.04, hf: .94, H: 1.68, r: .35, zf: 1.34, zr: -1.3, cowl: .78, rf: -.05, rr: -1.82, back: -2.08, deck: 1.04 },
+    van: { L: 4.36, W: 1.76, gc: .18, hb: .98, hf: .86, H: 1.83, r: .31, zf: 1.5, zr: -1.32, cowl: 1.25, rf: .45, rr: -2.08, back: -2.14, deck: .98 },
+  };
+  const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true]];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (const [type, plateI, taxi] of list) {
+    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [] };
+    const put = (key, geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      let g = geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      g.applyMatrix4(m4.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc.set(sx, sy, sz))); G[key].push(g); return g;
+    };
+    const ext = (pts, depth, bev, holes) => { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); if (holes) holes(sh); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 18 }); g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0); return g; };
+    // caroseria de jos: profil lateral cu arcade decupate
+    const b = .05, yb = gc + .05, R = r + .05, L2 = L / 2 - b;
+    { const sh = new THREE.Shape(); sh.moveTo(-L2 + .12, yb);
+      for (const az of [P.zr, P.zf]) { const da = Math.asin(clamp((r - yb) / R, -1, 1)); sh.lineTo(az - R * Math.cos(da), yb); sh.absarc(az, r, R, Math.PI + da, -da, true); }
+      sh.lineTo(L2 - .12, yb); sh.quadraticCurveTo(L2, yb, L2, yb + .15); sh.lineTo(L2, hf - b - .1); sh.quadraticCurveTo(L2, hf - b, L2 - .15, hf - b + .01);
+      sh.quadraticCurveTo((L2 + P.cowl) / 2, hb - b + .02, P.cowl, hb - b);
+      sh.lineTo(P.back, hb - b);
+      if (type === 'sedan') { sh.quadraticCurveTo(P.back - .1, P.deck - b + .02, -L2 + .25, P.deck - b + .01); sh.quadraticCurveTo(-L2, P.deck - b, -L2, P.deck - b - .12); }
+      else sh.lineTo(-L2, hb - b);
+      sh.lineTo(-L2, yb + .15); sh.quadraticCurveTo(-L2, yb, -L2 + .12, yb);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: W - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 16 }); g.rotateY(-Math.PI / 2); g.translate((W - 2 * b) / 2, 0, 0); put('paint', g, 0, 0, 0); }
+    // habitaclul: geamuri (extrudat) + plafon vopsit + stâlpi
+    const gw = W - .24, mid = (P.rf + P.rr) / 2;
+    const gh = [[P.cowl, hb - .03], [P.rf, H - .03], [mid, H], [P.rr, H - .03], [P.back, hb - .03]];
+    put('glass', ext(gh, gw, .04), 0, 0, 0);
+    const yc = H - .09, zA = P.cowl + (P.rf - P.cowl) * ((yc - hb) / (H - hb)), zB = P.back + (P.rr - P.back) * ((yc - hb) / (H - hb));
+    put('paint', ext([[zA, yc], [P.rf, H - .03], [mid, H], [P.rr, H - .03], [zB, yc]], gw + .02, .045), 0, .012, 0);
+    const pillar = (z0, y0, z1, y1, wdt, key, sg = 0) => { const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy), pz = dy / len * sg * wdt / 2, py = -dz / len * sg * wdt / 2; for (const s of [-1, 1]) put(key, new THREE.BoxGeometry(.03, len, wdt), s * (gw / 2 + .04), (y0 + y1) / 2 + py, (z0 + z1) / 2 + pz, Math.atan2(dz, dy), 0, 0); };
+    pillar(P.cowl, hb, zA, yc, .08, 'paint', -1);
+    pillar(P.back, hb, zB, yc, type === 'sedan' ? .2 : type === 'hatch' ? .24 : .14, 'paint', 1);
+    const zBp = P.cowl - (P.cowl - P.back) * (type === 'van' ? .38 : .46); pillar(zBp, hb, zBp, yc, .09, 'blk');
+    if (type === 'van' || type === 'suv') pillar(P.back + .55, hb, P.back + .55, yc, .12, 'paint');
+    // ornamente negre: bandou sub geamuri, praguri, bări, grilă, oglinzi, cusături de uși, ștergătoare
+    for (const s of [-1, 1]) {
+      put('blk', new THREE.BoxGeometry(.02, .03, P.cowl - P.back), s * (W / 2 - .005), hb - .02, (P.cowl + P.back) / 2);
+      put('blk', new THREE.BoxGeometry(.04, .1, P.zf - P.zr - 2 * R - .05), s * (W / 2 - .01), gc + .1, (P.zf + P.zr) / 2);
+      for (const z of [zBp + .05, P.cowl + .02, type === 'van' ? P.back + .5 : zBp - (zBp - P.back) * .95]) put('blk', new THREE.BoxGeometry(.012, hb - gc - .28, .012), s * (W / 2 + .002), (hb + gc + .1) / 2, z);
+      for (const z of [zBp + .3, zBp - .45]) put('blk', new THREE.BoxGeometry(.03, .035, .16), s * (W / 2 + .012), hb - .14, z);
+      // oglinda
+      put('blk', new THREE.BoxGeometry(.12, .04, .06), s * (W / 2 + .05), hb + .04, P.cowl - .2);
+      put('paint', new RoundedBoxGeometry(.2, .13, .09, 2, .03), s * (W / 2 + .13), hb + .08, P.cowl - .22);
+      put('glass', new THREE.PlaneGeometry(.16, .1), s * (W / 2 + .13), hb + .08, P.cowl - .268, 0, Math.PI, 0);
+      // căptușeala arcadelor
+    }
+    for (const az of [P.zr, P.zf]) { const lin = new THREE.CylinderGeometry(R - .015, R - .015, W - .04, 16, 1, true, 0, Math.PI); lin.rotateZ(Math.PI / 2); put('blk', lin, 0, r, az); }
+    put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, L / 2 - .03); put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, -L / 2 + .03);
+    put('blk', new RoundedBoxGeometry(W * .42, .16, .06, 2, .03), 0, hf - .2, L / 2 - .01);
+    put('blk', new THREE.BoxGeometry(W * .5, .08, .04), 0, gc + .3, L / 2);
+    for (const x of [-.25, .35]) put('blk', new THREE.BoxGeometry(.6, .015, .02), x, hb + .03, P.cowl - .06, 0, 0, .06);
+    // lumini
+    for (const s of [-1, 1]) {
+      put('head', new RoundedBoxGeometry(.38, .12, .12, 2, .04), s * (W / 2 - .3), hf - .12, L / 2 - .07, 0, s * .12, 0);
+      put('head', new THREE.BoxGeometry(.15, .05, .04), s * (W / 2 - .3), gc + .3, L / 2 - .005);
+      put('tail', new RoundedBoxGeometry(.34, .14, .12, 2, .04), s * (W / 2 - .2), (type === 'sedan' ? P.deck : hb) - .14, -L / 2 + .07, 0, -s * .2, 0);
+      put('tail', new THREE.BoxGeometry(.1, .06, .04), s * (W / 2 - .2), gc + .23, -L / 2 + .005);
+    }
+    if (type !== 'sedan') put('tail', new THREE.BoxGeometry(.3, .04, .05), 0, H - .06, P.rr + .03);
+    // roți: anvelope rotunjite + jante (din atlas)
+    const tire = new THREE.LatheGeometry([[.62 * r, -.1], [.93 * r, -.105], [r, -.075], [r, .075], [.93 * r, .105], [.62 * r, .1]].map(([x, y]) => new THREE.Vector2(x, y)), 22); tire.rotateZ(Math.PI / 2);
+    const rim = new THREE.CircleGeometry(.66 * r, 22); { const uv = rim.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i)); }
+    for (const z of [P.zf, P.zr]) for (const s of [-1, 1]) { const x = s * (W / 2 - .15); put('blk', tire, x, r, z); put('atlas', rim, x + s * .093, r, z, 0, s * Math.PI / 2, 0); }
+    // numerele și semnul de taxi
+    const plate = (z, ry, y) => { const g = new THREE.PlaneGeometry(.52, .115); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, 1 - (plateI * 64 + 4) / 256 - (1 - uv.getY(i)) * 56 / 256); put('atlas', g, 0, y, z, 0, ry, 0); };
+    plate(L / 2 + .012, 0, gc + .38 - .1); plate(-L / 2 - .012, Math.PI, (type === 'sedan' ? P.deck : hb) - .36);
+    if (taxi) { put('paint', new THREE.BoxGeometry(.5, .04, .18), 0, H + .015, mid); for (const ry of [0, Math.PI]) { const g = new THREE.PlaneGeometry(.46, .11); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + uv.getX(i) * .5, uv.getY(i) * 56 / 256 + 4 / 256); put('atlas', g, 0, H + .09, mid + (ry ? -.051 : .051), 0, ry, 0); }
+      put('blk', new THREE.BoxGeometry(.46, .12, .1), 0, H + .09, mid); }
+    const out = { len: L, wid: W, taxi: !!taxi, type };
+    for (const k of Object.keys(G)) out[k] = mergeGeometries(G[k], false);
+    carGeos.push(out);
   }
 }
-const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x1a232b, roughness: .05, metalness: .4, envMapIntensity: 1.6 });
-const carBlack = std({ color: 0x151515, roughness: .8 });
-const carHead = std({ color: 0xdddddd, emissive: 0xfff2d8, emissiveIntensity: .1 });
-const carTail = std({ color: 0x500808, emissive: 0xff1a0a, emissiveIntensity: .2 });
+const carGlass = new THREE.MeshPhysicalMaterial({ color: 0x0e1418, roughness: .08, metalness: .1, envMapIntensity: .8, side: THREE.DoubleSide });
+const carBlack = std({ color: 0x131416, roughness: .7, side: THREE.DoubleSide });
+const carAtlasMat = std({ roughness: .35, metalness: .45 });
+const carHead = std({ color: 0xe8eaec, emissive: 0xfff2d8, emissiveIntensity: .1, roughness: .1, metalness: .3 });
+const carTail = std({ color: 0x6a0a0a, emissive: 0xff1a0a, emissiveIntensity: .2, roughness: .2 });
 function laneLen(e) { return e.len - e.trimA - e.trimB; }
 function lanePos(e, dir, k, s, out) {
   const from = dir > 0 ? e.a : e.b, dx = e.dx * dir, dz = e.dz * dir, ts = dir > 0 ? e.trimA : e.trimB;
@@ -1756,10 +1837,10 @@ function lanePos(e, dir, k, s, out) {
 const endNode = (e, dir) => dir > 0 ? e.b : e.a;
 function spawnCar(near) {
   const geo = pick(carGeos);
-  const paint = new THREE.MeshPhysicalMaterial({ color: pick(CAR_COLORS), roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: geo.taxi ? 0xf6c400 : geo.type === 'van' && R() < .6 ? 0xf2f2f0 : pick(CAR_COLORS), roughness: .28, metalness: .5, clearcoat: 1, clearcoatRoughness: .08 });
   const g = new THREE.Group();
-  const b = new THREE.Mesh(geo.body, paint); b.castShadow = true; g.add(b);
-  g.add(new THREE.Mesh(geo.glass, carGlass)); g.add(new THREE.Mesh(geo.blk, carBlack)); g.add(new THREE.Mesh(geo.lt, carHead)); g.add(new THREE.Mesh(geo.tl, carTail));
+  const b = new THREE.Mesh(geo.paint, paint); b.castShadow = true; b.receiveShadow = true; g.add(b);
+  for (const [k, m] of [['glass', carGlass], ['blk', carBlack], ['atlas', carAtlasMat], ['head', carHead], ['tail', carTail]]) { const o = new THREE.Mesh(geo[k], m); o.castShadow = k === 'blk'; g.add(o); }
   scene.add(g);
   const c = { g, geo, len: geo.len, v: 0, vmax: rr(10, 14), box: obb(0, 0, 1, 2, 0), x: 0, z: 0, h: 0, turn: null };
   placeCar(c, near); cars.push(c); return c;
@@ -2553,8 +2634,9 @@ function step(dt) {
   if (playing) time += dt;
   let ctl = { gas: 0, brk: 0 };
   if (playing) {
-    acc += dt; let n = 0;
-    while (acc >= 1 / 120 && n < 24) { ctl = physics(1 / 120); acc -= 1 / 120; n++; }
+    // pași de fizică egali care acoperă exact cadrul: fără „sacadare” când rata de cadre nu e multiplu de 120 Hz
+    const n = Math.min(24, Math.max(1, Math.ceil(dt * 120 - 1e-6))), h = dt / n;
+    for (let i = 0; i < n; i++) ctl = physics(h);
     B.door = clamp(B.door + (B.doorsOpen ? dt : -dt) / .9, 0, 1);
     trafficStep(dt, time); serviceStep(dt); walkersStep(dt); rulesStep(dt); progressStep();
   }
