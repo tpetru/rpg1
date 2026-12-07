@@ -1,5 +1,5 @@
 // Bara fixă de sus cu linkuri către toate jocurile (no-santos.com/games/).
-// Se include imediat după <body> cu <script src="/games/topbar.js?v=20261202"></script>.
+// Se include imediat după <body> cu <script src="/games/topbar.js?v=20261207"></script>.
 // Lista jocurilor e aici o singură dată; pagina /games/ o citește din window.NS_GAMES.
 // Seteaza variabila CSS --gb (înălțimea barei) pe <html>, ca jocurile să-și mute HUD-ul sub ea:
 //   #hud { top: calc(12px + var(--gb, 0px)); }
@@ -14,6 +14,7 @@
     { href: '/car-mechanic/', icon: '🔧', name: 'Car Mechanic', short: 'Mecanic', desc: 'Ai un service auto. Cauți defectul, schimbi piesele stricate și iei banii de la client.', color: '#c2410c' },
     { href: '/pc-builder/', icon: '🖥️', name: 'PC Builder', short: 'PC', desc: 'Clienții comandă calculatoare online. Alegi piesele, le montezi și livrezi PC-ul perfect în bugetul lor.', color: '#2b6cd6' },
     { href: '/fireworks/', icon: '🎆', name: 'Fireworks', short: 'Artificii', desc: 'Organizezi spectacole de artificii: cumperi din buget, le programezi pe rampe și privești show-ul 3D din mijlocul publicului.', color: '#8a2bb8' },
+    { href: '/bus-simulator/', icon: '🚌', name: 'Bus Simulator 2026', short: 'Autobuz', desc: 'Conduci un autobuz prin Iași: Gară, Piața Unirii, Palatul Culturii, Copou. Iei pasagerii din stații și respecți semafoarele.', color: '#f2a31b' },
     { href: 'https://city.no-santos.com/', icon: '🏙️', name: 'City', short: 'City', desc: 'Orașul No-Santos: case, magazine, drumuri și locuitori care trăiesc și circulă prin el.', color: '#7aa95c' }
   ];
   window.NS_GAMES = GAMES;
