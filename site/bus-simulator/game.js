@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -2005,10 +2006,34 @@ function busEdge() {
   }
   return best;
 }
+// model 3D real pentru poliție (police.glb lângă game.js); dacă lipsește, rămâne modelul generat din cod
+const POLICE_GLB = { file: 'police.glb', rotY: 0, len: 4.72, obj: null, top: 1.42 };
+new GLTFLoader().load(POLICE_GLB.file, (gl) => {
+  const root = gl.scene, box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+  const pivot = new THREE.Group(); pivot.add(root);
+  if (size.x > size.z) root.rotation.y = Math.PI / 2;
+  root.rotation.y += POLICE_GLB.rotY; root.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(root), s2 = b2.getSize(new THREE.Vector3()), k = POLICE_GLB.len / s2.z, c2 = b2.getCenter(new THREE.Vector3());
+  root.scale.setScalar(k); root.position.set(-c2.x * k, -b2.min.y * k, -c2.z * k);
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  POLICE_GLB.top = s2.y * k; POLICE_GLB.obj = pivot;
+  if (police.g) { const old = police.g, oc = police.c; scene.remove(old); police.g = null; policeAttach(); police.g.visible = old.visible; police.g.position.copy(old.position); police.g.rotation.copy(old.rotation); Object.assign(police.c, { x: oc.x, z: oc.z, h: oc.h, v: oc.v }); }
+}, undefined, () => {});
+function policeAttach() {
+  const geo = carGeos.find((g) => g.police);
+  if (POLICE_GLB.obj) {
+    const g = new THREE.Group(); g.add(POLICE_GLB.obj.clone(true));
+    const zb = -.3, y = POLICE_GLB.top;
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, .05, .26), policeMats.bar).translateY(y + .02).translateZ(zb));
+    for (const [x, m] of [[-.3, policeMats.evL], [.3, policeMats.evR]]) { const o = new THREE.Mesh(new RoundedBoxGeometry(.4, .07, .22, 2, .025), m); o.position.set(x, y + .08, zb); g.add(o); }
+    police.g = g; police.wh = null; police.c = { geo, v: 0, h: 0, wh: null };
+  } else { const m = makeCarMesh(geo, 0xc4cbd1, true); police.g = m.g; police.wh = m.wh; police.c = { geo, v: 0, h: 0, wh: m.wh }; }
+  scene.add(police.g);
+}
 function policeReset() { police.state = 'idle'; if (police.g) police.g.visible = false; B.wait = 0; }
 function policeStart() {
   const geo = carGeos.find((g) => g.police); if (!geo || police.state === 'drive') return;
-  if (!police.g) { const m = makeCarMesh(geo, 0xc4cbd1, true); police.g = m.g; police.wh = m.wh; police.c = { geo, v: 0, h: 0, wh: m.wh }; scene.add(m.g); }
+  if (!police.g) policeAttach();
   const T = rr(5, 10), bl = busEdge(); if (!bl) return;
   let best = null;
   const near = edges.filter((e) => e !== bl.e && laneLen(e) >= 30 && Math.hypot((e.a.x + e.b.x) / 2 - B.x, (e.a.z + e.b.z) / 2 - B.z) < 330);
