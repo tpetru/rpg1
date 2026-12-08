@@ -1881,8 +1881,13 @@ function buildCarGeos() {
       put('paint', loftGeo(gz.map((z) => mir(gHalf(z), z)), true, (c) => new THREE.Vector3(c.x, c.y - 1.05, 0)), 0, 0, 0);
       const side = (z0, z1, sg) => { const zz = []; for (let z = z0; z >= z1 - 1e-6; z -= .03) zz.push(z); put('glass', loftGeo(zz.map((z) => { const g = gHalf(z), a = g[1], b = g[4]; return [.14, .4, .7, .96].map((t) => [sg * (a[0] + (b[0] - a[0]) * t + .005), a[1] + (b[1] - a[1]) * t + .004, z]); }), false, () => new THREE.Vector3(sg, 0, 0)), 0, 0, 0); };
       for (const sg of [-1, 1]) { side(.6, -.14, sg); side(-.2, -.98, sg); side(-1.06, -1.4, sg); }
-      const top = (z0, z1) => { const zz = []; for (let z = z0; z >= z1 - 1e-6; z -= .03) zz.push(z); put('glass', loftGeo(zz.map((z) => { const g = gHalf(z), pts = [5, 6, 7].map((i) => [-g[i][0], g[i][1] + .004, z]).concat([6, 5].map((i) => [g[i][0], g[i][1] + .004, z])); return pts; }), false, () => new THREE.Vector3(0, 1, 0)), 0, 0, 0); };
-      top(.82, .0); top(-1.4, -1.74);
+      const top = (z0, z1) => { const zz = []; for (let z = z0; z >= z1 - 1e-6; z -= .02) zz.push(z); put('glass', loftGeo(zz.map((z) => {
+        const g = gHalf(z), a = g[1], b = g[4], full = z > .6 || z < -1.4, Lp = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const R = (full ? [Lp(.1), Lp(.55)] : [b, b]).concat([b, g[5], g[6]]), o = ([x, y], sg) => [sg * (x + .004), y + .005, z];
+        return R.map((p) => o(p, -1)).concat([o(g[7], 1)], R.slice().reverse().map((p) => o(p, 1))); }), false, () => new THREE.Vector3(0, 1, 0)), 0, 0, 0); };
+      top(.84, -.02); top(-1.38, -1.8);
+      // stâlp B negru, panou POLITIA pe girofar
+      for (const sg of [-1, 1]) { const zz = [-.13, -.17, -.21]; put('blk', loftGeo(zz.map((z) => { const g = gHalf(z), a = g[1], b = g[4]; return [.1, .5, .98].map((t) => [sg * (a[0] + (b[0] - a[0]) * t + .006), a[1] + (b[1] - a[1]) * t + .005, z]); }), false, () => new THREE.Vector3(sg, 0, 0)), 0, 0, 0); }
 
       // ---- detalii față/spate/laterale ----
       for (const sd of [-1, 1]) put(sd < 0 ? 'dec0' : 'dec1', new THREE.PlaneGeometry(4.3, .68), sd * (W / 2 + .006), .22 + .34, 0, 0, sd * Math.PI / 2, 0);
@@ -1890,7 +1895,7 @@ function buildCarGeos() {
       put('bar', new THREE.BoxGeometry(1.0, .04, .26), 0, H + .03, zb);
       for (const x of [-.38, -.16]) put('blueL', new RoundedBoxGeometry(.2, .07, .22, 2, .025), x, H + .075, zb);
       for (const x of [.16, .38]) put('blueR', new RoundedBoxGeometry(.2, .07, .22, 2, .025), x, H + .075, zb);
-      put('bar', new THREE.BoxGeometry(.12, .05, .2), 0, H + .075, zb);
+      put('paint', new RoundedBoxGeometry(.3, .07, .2, 2, .02), 0, H + .09, zb);
       const FZ = (x, y, fr) => { const ym = fr ? .505 : .54, hh = fr ? .175 : .24, dn = fr ? dnF : dnR, k = Math.min(.999, Math.max(Math.abs(x) / hw, Math.abs(y - ym) / hh)), z = L / 2 - dn + dn * Math.pow(1 - k * k * k, 1 / 3); return fr ? z : -z; };
       const FF = (x, y, fr) => { const e = .012, dzx = (FZ(x + e, y, fr) - FZ(x - e, y, fr)) / (2 * e), dzy = (FZ(x, y + e, fr) - FZ(x, y - e, fr)) / (2 * e); return { z: FZ(x, y, fr), ry: fr ? Math.atan(-dzx) : Math.PI + Math.atan(-dzx), rx: fr ? Math.atan(dzy) : -Math.atan(dzy) }; };
       const flat = (pts, sd, depth, bev) => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x * sd, y) : sh.moveTo(x * sd, y)); return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2 }); };
@@ -1903,7 +1908,7 @@ function buildCarGeos() {
         onFace('head', new THREE.BoxGeometry(.4, .011, .012), hx + sd * .03, hy + .036, true, .028, sd * .03);
         for (const o of [-.03, .12]) { onFace('head', new THREE.TorusGeometry(.021, .0048, 6, 14), hx + sd * o, hy - .004, true, .026); onFace('chrome', new THREE.CylinderGeometry(.012, .012, .012, 12).rotateX(Math.PI / 2), hx + sd * o, hy - .004, true, .018); }
         onFace('head', new THREE.BoxGeometry(.2, .009, .01), hx - sd * .02, hy - .03, true, .027, sd * .06);
-        onFace('blk', flat([[-.14, -.04], [-.14, .05], [.14, .03], [.12, -.045]], sd, .02, .008), sd * .6, .39, true, -.01);
+        onFace('blk', flat([[-.022, .07], [.022, .07], [.022, -.06], [-.022, -.06]], sd, .012, .006), sd * .66, .43, true, -.004); onFace('blk', flat([[-.07, .02], [.07, .02], [.07, -.02], [-.07, -.02]], sd, .012, .006), sd * .57, .385, true, -.004); onFace('chrome', new THREE.BoxGeometry(.1, .008, .008), sd * .57, .39, true, .012);
       }
       const KID = [[.012, .066], [.2, .066], [.215, .045], [.18, -.066], [.012, -.066]];
       for (const sd of [-1, 1]) {
@@ -1931,7 +1936,7 @@ function buildCarGeos() {
         put('chrome', new THREE.CylinderGeometry(.036, .036, .12, 14).rotateX(Math.PI / 2), sd * .5, .34, -L / 2 + .16);
         put('blk', new THREE.CylinderGeometry(.027, .027, .122, 12).rotateX(Math.PI / 2), sd * .5, .34, -L / 2 + .162);
       }
-      onFace('stripe', flat([[-.5, .035], [.5, .035], [.5, -.035], [-.5, -.035]], 1, .01, .006), 0, .6, false, .006);
+      onFace('stripe', flat([[-.42, .035], [.42, .035], [.42, -.035], [-.42, -.035]], 1, .01, .006), 0, .6, false, .006);
       onFace('plate', new THREE.PlaneGeometry(.52, .113), 0, .47, false, .0);
       onFace('blk', flat([[-.55, .035], [.55, .035], [.5, -.035], [-.5, -.035]], 1, .02, .006), 0, .31, false, -.01);
       put('yel', new THREE.BoxGeometry(W * .7, .035, .04), 0, ytAt(-2.1) + .035, -2.1);
