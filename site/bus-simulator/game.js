@@ -1802,7 +1802,7 @@ function buildCarGeos() {
   const list = [['sedan', 0], ['sedan', 1], ['hatch', 2], ['hatch', 0], ['suv', 1], ['van', 2], ['sedan', 2, true], ['sedan', 0, false, true]];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sc = new THREE.Vector3();
   for (const [type, plateI, taxi, police] of list) {
-    const P = T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [], stripe: [], bar: [], blueL: [], blueR: [], yel: [], chrome: [], plate: [], dec0: [], dec1: [] };
+    const P = police ? { L: 4.72, W: 1.83, gc: .15, hb: .88, hf: .76, H: 1.44, r: .33, zf: 1.42, zr: -1.4, cowl: .8, rf: -.05, rr: -1.0, back: -1.75, deck: .95 } : T[type], { L, W, gc, hb, hf, H, r } = P, G = { paint: [], glass: [], blk: [], atlas: [], head: [], tail: [], stripe: [], bar: [], blueL: [], blueR: [], yel: [], chrome: [], plate: [], dec0: [], dec1: [] };
     const put = (key, geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       let g = geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
       for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -1810,15 +1810,15 @@ function buildCarGeos() {
     };
     const ext = (pts, depth, bev, holes) => { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); if (holes) holes(sh); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 18 }); g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0); return g; };
     // caroseria de jos: profil lateral cu arcade decupate
-    const b = .05, yb = gc + .05, R = r + .05, L2 = L / 2 - b;
+    const b = police ? .085 : .05, yb = gc + .05, R = r + .05, L2 = L / 2 - b;
     { const sh = new THREE.Shape(); sh.moveTo(-L2 + .12, yb);
       for (const az of [P.zr, P.zf]) { const da = Math.asin(clamp((r - yb) / R, -1, 1)); sh.lineTo(az - R * Math.cos(da), yb); sh.absarc(az, r, R, Math.PI + da, -da, true); }
-      sh.lineTo(L2 - .12, yb); sh.quadraticCurveTo(L2, yb, L2, yb + .15); sh.lineTo(L2, hf - b - .1); sh.quadraticCurveTo(L2, hf - b, L2 - .15, hf - b + .01);
+      const fr = police ? .3 : .15; sh.lineTo(L2 - .12, yb); sh.quadraticCurveTo(L2, yb, L2, yb + fr); sh.lineTo(L2, hf - b - fr * .7); sh.quadraticCurveTo(L2, hf - b, L2 - fr, hf - b + .01);
       sh.quadraticCurveTo((L2 + P.cowl) / 2, hb - b + .02, P.cowl, hb - b);
       sh.lineTo(P.back, hb - b);
-      if (type === 'sedan') { sh.quadraticCurveTo(P.back - .1, P.deck - b + .02, -L2 + .25, P.deck - b + .01); sh.quadraticCurveTo(-L2, P.deck - b, -L2, P.deck - b - .12); }
+      if (type === 'sedan') { const rc = police ? .3 : .25; sh.quadraticCurveTo(P.back - .1, P.deck - b + .02, -L2 + rc, P.deck - b + .01); sh.quadraticCurveTo(-L2, P.deck - b, -L2, P.deck - b - rc * .5); }
       else sh.lineTo(-L2, hb - b);
-      sh.lineTo(-L2, yb + .15); sh.quadraticCurveTo(-L2, yb, -L2 + .12, yb);
+      sh.lineTo(-L2, yb + fr); sh.quadraticCurveTo(-L2, yb, -L2 + .12, yb);
       const g = new THREE.ExtrudeGeometry(sh, { depth: W - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 16 }); g.rotateY(-Math.PI / 2); g.translate((W - 2 * b) / 2, 0, 0); put('paint', g, 0, 0, 0); }
     // habitaclul: geamuri (extrudat) + plafon vopsit + stâlpi
     const gw = W - .24, mid = (P.rf + P.rr) / 2;
@@ -1844,12 +1844,12 @@ function buildCarGeos() {
       // căptușeala arcadelor
     }
     for (const az of [P.zr, P.zf]) { const lin = new THREE.CylinderGeometry(R - .015, R - .015, W - .04, 16, 1, true, 0, Math.PI); lin.rotateZ(Math.PI / 2); put('blk', lin, 0, r, az); }
-    put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, L / 2 - .03); put('blk', new THREE.BoxGeometry(W - .1, .14, .08), 0, gc + .17, -L / 2 + .03);
+    put('blk', new THREE.BoxGeometry(police ? W - .55 : W - .1, .14, .08), 0, gc + .17, L / 2 - .03); put('blk', new THREE.BoxGeometry(police ? W - .55 : W - .1, .14, .08), 0, gc + .17, -L / 2 + .03);
     put('blk', new RoundedBoxGeometry(W * .42, .16, .06, 2, .03), 0, hf - .2, L / 2 - .01);
     put('blk', new THREE.BoxGeometry(W * .5, .08, .04), 0, gc + .3, L / 2);
     for (const x of [-.25, .35]) put('blk', new THREE.BoxGeometry(.6, .015, .02), x, hb + .03, P.cowl - .06, 0, 0, .06);
     // lumini
-    for (const s of [-1, 1]) {
+    if (!police) for (const s of [-1, 1]) {
       put('head', new RoundedBoxGeometry(.38, .12, .12, 2, .04), s * (W / 2 - .3), hf - .12, L / 2 - .07, 0, s * .12, 0);
       put('head', new THREE.BoxGeometry(.15, .05, .04), s * (W / 2 - .3), gc + .3, L / 2 - .005);
       put('tail', new RoundedBoxGeometry(.34, .14, .12, 2, .04), s * (W / 2 - .2), (type === 'sedan' ? P.deck : hb) - .14, -L / 2 + .07, 0, -s * .2, 0);
@@ -1875,10 +1875,31 @@ function buildCarGeos() {
       for (const sd of [-1, 1]) put('blk', new RoundedBoxGeometry(.3, .17, .05, 2, .035), sd * .17, hf - .2, L / 2 + .02);
       put('paint', new THREE.BoxGeometry(.03, .2, .05), 0, hf - .2, L / 2 + .022);
       for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) put('chrome', new THREE.BoxGeometry(.26, .006, .01), sd * .17, hf - .2 - .05 + k * .05, L / 2 + .048);
-      // faruri LED: linie luminoasă de zi deasupra lentilei
-      for (const sd of [-1, 1]) { put('head', new THREE.BoxGeometry(.34, .022, .03), sd * (W / 2 - .3), hf - .05, L / 2 - .035, 0, sd * .12, 0); put('head', new THREE.BoxGeometry(.18, .02, .03), sd * (W / 2 - .3), hf - .19, L / 2 - .045, 0, sd * .12, 0); }
+      // faruri LED BMW G20 LCI: carcasă neagră subțire, lentilă, semnătură hexagonală de zi
+      for (const sd of [-1, 1]) {
+        const hx = sd * (W / 2 - .36), hy = hf - .1, hz = L / 2 + .005, ry = sd * .3;
+        put('blk', new RoundedBoxGeometry(.5, .115, .09, 3, .04), hx, hy, hz, 0, ry, 0);
+        put('glass', new RoundedBoxGeometry(.46, .09, .05, 3, .035), hx, hy, hz + .026, 0, ry, 0);
+        put('chrome', new THREE.CylinderGeometry(.027, .027, .02, 16), hx - sd * .09, hy - .005, hz + .05, Math.PI / 2, 0, 0);
+        put('chrome', new THREE.CylinderGeometry(.027, .027, .02, 16), hx + sd * .07, hy - .005, hz + .045, Math.PI / 2, 0, 0);
+        put('head', new THREE.BoxGeometry(.4, .014, .03), hx, hy + .036, hz + .04, 0, ry, 0);
+        put('head', new THREE.BoxGeometry(.24, .014, .03), hx - sd * .08, hy - .033, hz + .04, 0, ry, 0);
+        put('head', new THREE.CylinderGeometry(.018, .018, .02, 6), hx - sd * .09, hy - .005, hz + .062, Math.PI / 2, 0, 0);
+        put('head', new THREE.CylinderGeometry(.018, .018, .02, 6), hx + sd * .07, hy - .005, hz + .057, Math.PI / 2, 0, 0);
+        // proiectoare de ceață și prize de aer în bară
+        put('blk', new RoundedBoxGeometry(.3, .07, .05, 2, .02), sd * (W / 2 - .45), gc + .26, L / 2 - .02, 0, sd * .3, 0);
+        put('head', new THREE.BoxGeometry(.14, .018, .02), sd * (W / 2 - .45), gc + .27, L / 2 + .01, 0, sd * .3, 0);
+        // stopuri LED în formă de L
+        const tz = -L / 2 + .09, ty = P.deck - .13;
+        put('tail', new RoundedBoxGeometry(.5, .075, .06, 2, .025), sd * (W / 2 - .3), ty, tz, 0, -sd * .38, 0);
+        put('tail', new RoundedBoxGeometry(.06, .15, .06, 2, .025), sd * (W / 2 - .12), ty - .04, tz + .06, 0, -sd * .9, 0);
+        put('tail', new THREE.BoxGeometry(.28, .012, .02), sd * .45, P.deck - .17, -L / 2 + .004);
+        put('blk', new RoundedBoxGeometry(.54, .1, .04, 2, .03), sd * (W / 2 - .3), ty, tz - .01, 0, -sd * .38, 0);
+      }
+      // oglinzi vopsite cu cap rotunjit
+      for (const sd of [-1, 1]) put('paint', new RoundedBoxGeometry(.1, .1, .2, 3, .04), sd * (W / 2 + .1), hb + .05, P.cowl - .1);
       // pene albastre și galbene în colțurile barei din față, bandă galbenă pe portbagaj
-      for (const sd of [-1, 1]) { put('yel', new THREE.BoxGeometry(.2, .035, .025), sd * .6, gc + .33, L / 2 + .016, 0, 0, -sd * .32); put('stripe', new THREE.BoxGeometry(.2, .05, .025), sd * .62, gc + .27, L / 2 + .016, 0, 0, -sd * .32); }
+      for (const sd of [-1, 1]) { put('yel', new THREE.BoxGeometry(.2, .035, .025), sd * .5, gc + .36, L / 2 + .016, 0, 0, -sd * .12); put('stripe', new THREE.BoxGeometry(.2, .05, .025), sd * .52, gc + .3, L / 2 + .016, 0, 0, -sd * .12); }
       put('yel', new THREE.BoxGeometry(W * .72, .035, .04), 0, P.deck + .006, -L / 2 + .24);
       put('stripe', new THREE.BoxGeometry(W * .72, .07, .014), 0, gc + .56, -L / 2 - .004);
       // eșapament dublu și plăcuțele B
